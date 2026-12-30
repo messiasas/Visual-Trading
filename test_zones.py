@@ -17,9 +17,18 @@ class TestZonas(unittest.TestCase):
         self.assertFalse(martelo_invertido(self.sinal._replace(alta=True)))
         self.assertFalse(martelo_invertido(self.sinal._replace(altura_corpo=12)))
 
+    def estrutura(self, alta):
+        velas = self.candles.copy()
+        extremos = [(40,84), (50,104), (30,84), (50,94)]
+        if not alta:
+            extremos = extremos[2:] + extremos[:2]
+        for i, (y, base) in zip((5, 10, 15, 20), extremos):
+            velas[i] = velas[i]._replace(caixa=(i*14, y, 10, base-y+1))
+        return velas
+
     def test_entrada_unica(self):
         registro = AberturaM1()
-        anteriores = [Leitura((-14, 50, 10, 35), 50, 30, True)] + self.candles
+        anteriores = [Leitura((-14, 50, 10, 35), 50, 30, True)] + self.estrutura(True)
         self.assertFalse(registro.atualizar((411, 83, 10), anteriores, 0))
         self.assertEqual(registro.atualizar((425, 81, 10), anteriores + [self.sinal], .4), "CALL")
         self.assertFalse(registro.atualizar((425, 75, 10), anteriores + [self.sinal], .6))
@@ -29,9 +38,22 @@ class TestZonas(unittest.TestCase):
         self.assertTrue(sinal_put(self.candles + [sinal]))
         self.assertFalse(sinal_call(self.candles + [sinal]))
         registro = AberturaM1()
-        self.assertFalse(registro.atualizar((411, 50, 10), self.candles, 0))
-        self.assertEqual(registro.atualizar((425, 51, 10), self.candles + [sinal], .4), "PUT")
-        self.assertFalse(registro.atualizar((425, 55, 10), self.candles + [sinal], .6))
+        anteriores = self.estrutura(False)
+        self.assertFalse(registro.atualizar((411, 50, 10), anteriores, 0))
+        self.assertEqual(registro.atualizar((425, 51, 10), anteriores + [sinal], .4), "PUT")
+        self.assertFalse(registro.atualizar((425, 55, 10), anteriores + [sinal], .6))
+
+    def test_bloqueia_contra_tendencia_e_sem_estrutura(self):
+        put = Leitura((406, 47, 10, 32), 50, 7, True)
+        for antes, vela, motivo in [(self.estrutura(False), self.sinal, "baixa"),
+                                     (self.estrutura(True), put, "alta"),
+                                     (self.candles, self.sinal, "sem sequência")]:
+            with self.subTest(motivo=motivo):
+                m = AberturaM1()
+                m.atualizar((411, 50, 10), antes, 0)
+                self.assertFalse(m.atualizar((425, 51, 10), antes + [vela], .4))
+                self.assertIn(motivo, m.bloqueio)
+                self.assertEqual(m.confirmados, 1)
 
     def test_put_rejeita_padrao_ou_regiao_incorretos(self):
         sinal = Leitura((406, 47, 10, 32), 50, 7, True)
@@ -48,4 +70,10 @@ class TestZonas(unittest.TestCase):
         medir(z, candles, 10)
         self.assertEqual(z.reacoes, [39, 0])
         self.assertEqual(z.contatos, [5, 61])
-        self.assertTrue(z.rompida)
+        self.assertTrue(z.pendente)
+        self.assertFalse(z.rompida)
+        for proximo, esperado in [(self.candles[0], False), (candles[-1], True)]:
+            zona = Zona(False, 0, 0, 79, 84, [], [])
+            medir(zona, candles + [proximo._replace(caixa=(84, *proximo.caixa[1:]))], 10)
+            self.assertEqual(zona.rompida, esperado)
+            self.assertFalse(zona.pendente)

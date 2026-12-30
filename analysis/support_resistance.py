@@ -96,6 +96,14 @@ def _candidatas(fechados):
                                    nivel if superior else None, None if superior else -nivel)
 
 
+def faixas_para_avaliar(fechados):
+    """Preserva níveis concorrentes até comparar as reações de cada um."""
+    distintas = {}
+    for _, faixa in _candidatas(fechados):
+        distintas[faixa.inicio, faixa.resistencia, faixa.suporte] = faixa
+    return distintas.values()
+
+
 def identificar_faixas(leituras, *, reservados=0):
     """Seleciona por número de contatos de cada lado, sem usar o candle em formação."""
     if len(leituras) + reservados < MIN_CANDLES:

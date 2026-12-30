@@ -1,20 +1,11 @@
 """Detecção inicial de candles preenchidos em imagens BGR ou BGRA."""
 
-from typing import NamedTuple
-
 import cv2 as cv
 import numpy as np
 
+from models.candle import Candle
 
-class Leitura(NamedTuple):
-    caixa: tuple[int, int, int, int]
-    fechamento: int
-    altura_corpo: int
-    alta: bool
-
-    @property
-    def topo_corpo(self):
-        return self.fechamento if self.alta else self.fechamento - self.altura_corpo + 1
+Leitura = Candle  # Compatibilidade com quem já importa Leitura.
 
 
 def _candidatos(mascara, alta):
@@ -41,7 +32,7 @@ def _candidatos(mascara, alta):
             continue
         pavio = extensao >= 2
         fechamento = y + int(primeiro if alta else ultimo)
-        yield Leitura((x, y, w, h), fechamento, int(ultimo - primeiro + 1), alta), pavio
+        yield Candle((x, y, w, h), fechamento, int(ultimo - primeiro + 1), alta), pavio
 
 
 def detectar_candles(frame):
@@ -49,7 +40,27 @@ def detectar_candles(frame):
     return [item.caixa for item in ler_candles(frame)]
 
 
-def ler_candles(frame):
+def remover_sobreposicoes(candles: list[Candle]) -> list[Candle]:
+    """Consolida contornos da mesma coluna antes de contar candles e toques."""
+    if len(candles) < 2:
+        return candles
+    largura = float(np.median([c.caixa[2] for c in candles]))
+    unicos = []
+    for c in candles:
+        x, _, w, h = c.caixa
+        if unicos:
+            anterior = unicos[-1]
+            a, _, aw, ah = anterior.caixa
+            if abs((x + w / 2) - (a + aw / 2)) < min(w, aw) * .5:
+                # O marcador de preço pode gerar um segundo contorno pequeno.
+                if (abs(w - largura), -h) < (abs(aw - largura), -ah):
+                    unicos[-1] = c
+                continue
+        unicos.append(c)
+    return unicos
+
+
+def ler_candles(frame) -> list[Candle]:
     hsv = cv.cvtColor(np.asarray(frame), cv.COLOR_BGR2HSV)
     verde = cv.inRange(hsv, (35, 65, 75), (95, 255, 255))
     vermelho = cv.inRange(hsv, (0, 65, 75), (10, 255, 255))
@@ -90,4 +101,4 @@ def ler_candles(frame):
                     continue
                 if np.count_nonzero((pavio, fino, fino_fim)) >= 2:
                     encontrados.update((caixa, meio, fim))
-    return [leituras[caixa] for caixa in sorted(encontrados)]
+    return remover_sobreposicoes([leituras[caixa] for caixa in sorted(encontrados)])
