@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from statistics import median
 from models.identificacao import IdentificadoresM1
-from models.candle import Candle
+from models.candle import Candle, OHLC
 from analysis.pivos import identificar_pivos, tendencia_m1
 
 from analysis.support_resistance import (
@@ -78,7 +78,7 @@ def medir(zona, candles, largura):
             visitando = False
 
 
-def extremos_m15(fechados, referencia):
+def _bloco_m15(fechados, referencia):
     """Último quarto completo, na mesma imagem. Referência = (hora M1, centro X)."""
     if referencia is None or len(fechados) < 15:
         return ()
@@ -101,7 +101,41 @@ def extremos_m15(fechados, referencia):
             bloco.append(c)
     if len(bloco) != 15:
         return ()
+    return tuple(bloco)
+
+
+def extremos_m15(fechados, referencia):
+    bloco = _bloco_m15(fechados, referencia)
+    if not bloco:
+        return ()
     return min(c.maxima for c in bloco), max(c.minima for c in bloco)
+
+
+@dataclass(frozen=True)
+class QuartoM15:
+    inicio: datetime
+    fim: datetime
+    ohlc: OHLC
+
+
+def reconstruir_m15(fechados, referencia, escala):
+    """OHLC do quarto anterior, sem combinar imagens de escalas ou ativos distintos."""
+    if referencia is None or escala is None:
+        return None
+    hora, _ = referencia
+    # No início do minuto, o relógio pode avançar antes da coluna visual.
+    if hora.second < 2:
+        return None
+    bloco = _bloco_m15(fechados, referencia)
+    if not bloco:
+        return None
+    precos = [escala.ohlc(c) for c in bloco]
+    if any(p is None for p in precos):
+        return None
+    fim = hora.replace(minute=hora.minute // 15 * 15, second=0, microsecond=0)
+    ohlc = OHLC(precos[0].abertura, max(p.maxima for p in precos),
+                min(p.minima for p in precos), precos[-1].fechamento)
+    return QuartoM15(fim - timedelta(minutes=15), fim, ohlc)
 
 
 def selecionar_zonas(candidatas, fechados, referencia):
@@ -254,12 +288,18 @@ class AberturaM1:
     def id_atual(self):
         return self.ids.id_coluna(self.total)
 
-    def _registrar_fechamento(self, fechados):
+    def sincronizar_inicio(self, horario):
+        """Corrige apenas a referência inicial, sem criar virada nem redatar histórico."""
+        if self.total == 0 and self.ids.abertura_atual is not None:
+            self.ids.abertura_atual = horario.replace(second=0, microsecond=0)
+
+    def _registrar_fechamento(self, fechados, escala):
         candle = fechados[-1].normalizar(fechados[-21:-1])
+        candle = candle._replace(ohlc=escala.ohlc(candle) if escala else None)
         fechado = self.ids.identificar(candle, self.total - 1, self.total)
         self.ultimo_fechado = self.historico.setdefault(fechado.identificador, fechado)
 
-    def _recuperar(self, x, w, fechados, agora):
+    def _recuperar(self, x, w, fechados, agora, escala):
         """Recuperações tardias servem só para observação, sem emitir sinais."""
         if self.pendente is None:
             return
@@ -269,14 +309,14 @@ class AberturaM1:
             self.pendente = None
         elif abs(centro(fechados[-1]) - alvo) <= passo * .3:
             if _mesmo_grafico(referencia, fechados, passo):
-                self._registrar_fechamento(fechados)
+                self._registrar_fechamento(fechados, escala)
             self.pendente = None
 
-    def atualizar(self, ativo, fechados, agora, horario=None):
+    def atualizar(self, ativo, fechados, agora, horario=None, *, escala=None, avaliar_sinal=True):
         self.bloqueio = None
         if not ativo:
             return False
-        # O relógio local data a captura. Só o avanço visual confirma o fechamento.
+        # O horário data a captura. Só o avanço visual confirma o fechamento.
         if horario is None:
             # Reproduções podem avançar o tempo sem aguardar um minuto real.
             if self._origem_relogio is None:
@@ -288,7 +328,7 @@ class AberturaM1:
         if len(fechados) < 8:
             return False
         x, _, w = ativo
-        self._recuperar(x, w, fechados, agora)
+        self._recuperar(x, w, fechados, agora, escala)
         anterior = self.anterior
         self.anterior = x, w, agora, fechados
         if anterior is None:
@@ -316,7 +356,9 @@ class AberturaM1:
         if abs(centro(fechados[-1]) - antigo) > passo * .3:
             self.pendente = antigo, x, w, passo, historico
             return False
-        self._registrar_fechamento(fechados)
+        self._registrar_fechamento(fechados, escala)
+        if not avaliar_sinal:
+            return False
         ref = (minuto - timedelta(minutes=1), centro(fechados[-1]))
         candidato = "CALL" if sinal_call(fechados, ref) else "PUT" if sinal_put(fechados, ref) else None
         if candidato:

@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from vision.candle_detector import Leitura, remover_sobreposicoes
 from vision.chart_tracker import RastreadorM1
+from vision.escala import Escala
 from analysis.zones import AberturaM1
 
 
@@ -74,6 +75,36 @@ class TestVirada(unittest.TestCase):
         self.assertEqual((self.m.total, self.m.confirmados), (1, 1))
         self.assertEqual(list(self.m.historico.values()), [self.m.ultimo_fechado])
         self.assertEqual(self.m.ultimo_fechado.medidas.altura_relativa, 1.75)
+
+    def test_ohlc_recuperado_usa_quadro_da_recuperacao(self):
+        self.m.atualizar((439, 65, 10), self.candles, .4, escala=Escala(200, 1))
+        self.assertFalse(self.m.historico)
+        retorno = self.m.atualizar((439, 65, 10), self.candles + [self.novo], .6,
+                                   escala=Escala(100, 1))
+        self.assertFalse(retorno)
+        self.assertEqual(self.m.ultimo_fechado.ohlc, (41, 64, 30, 35))
+
+    def test_ohlc_fica_fixado_na_virada(self):
+        fechados = self.candles + [self.novo]
+        self.m.atualizar((439, 65, 10), fechados, .4, escala=Escala(100, 1))
+        self.m.atualizar((439, 65, 10), fechados, .8, escala=Escala(200, 1))
+        self.assertEqual(self.m.ultimo_fechado.ohlc, (41, 64, 30, 35))
+        self.assertIsNone(self.novo.ohlc)
+
+    def test_sem_escala_mantem_registro_sem_inventar_precos(self):
+        fechados = self.candles + [self.novo]
+        self.m.atualizar((439, 65, 10), fechados, .4)
+        self.m.atualizar((439, 65, 10), fechados, .8, escala=Escala(100, 1))
+        self.assertEqual(self.m.confirmados, 1)
+        self.assertIsNone(self.m.ultimo_fechado.ohlc)
+
+    def test_grafico_ruim_registra_fechamento_sem_avaliar_sinal(self):
+        with patch("analysis.zones.sinal_call") as call, patch("analysis.zones.sinal_put") as put:
+            self.assertFalse(self.m.atualizar((439, 65, 10), self.candles + [self.novo],
+                                              .4, avaliar_sinal=False))
+            self.assertEqual(self.m.confirmados, 1)
+            call.assert_not_called()
+            put.assert_not_called()
 
     def test_historico_por_sessao(self):
         self.assertFalse(self.m.historico)

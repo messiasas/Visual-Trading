@@ -95,14 +95,15 @@ def analisar_monitor(frame):
     return area, leituras
 
 
-def orientar_zoom(area, leituras):
+def orientar_zoom(area, leituras) -> tuple[str, bool]:
+    """Avalia apenas a largura visual dos corpos, sem bloquear a captura."""
     if area is None:
-        return "Área não localizada · leitura da tela inteira"
+        return "Zoom indisponível\nGráfico não localizado", False
     if not leituras:
-        return "Confira o gráfico M1 e o zoom"
+        return "Zoom indisponível\nSem candles detectados", False
     largura = median(c.caixa[2] for c in leituras)
-    if largura < 8:
-        return "Aumente o zoom · alvo de 8 a 14 px"
-    if largura > 14:
-        return "Reduza o zoom · alvo de 8 a 14 px"
-    return f"Zoom recomendado · largura mediana {largura:g} px"
+    medida = f"{largura:g}".replace(".", ",")
+    if 12 <= largura <= 13:
+        return f"Zoom adequado · {medida} px", True
+    ajuste = "Aumente" if largura < 12 else "Reduza"
+    return f"{ajuste} o zoom · {medida} px\nAlvo de 12 a 13 px", False

@@ -29,6 +29,26 @@ class TestDetector(unittest.TestCase):
             self.imagem[80:110, x:x+70] = (0, 0, 255, 255)
         self.assertEqual(detectar_candles(self.imagem), [])
 
+    def test_pavio_dessaturado_contiguo_sem_estender_ate_ruido(self):
+        for x in (20, 38, 56):
+            self.imagem[90:110, x:x+12] = (60, 180, 55, 255)
+            self.imagem[90:120, x+5] = (60, 180, 55, 255)
+        self.imagem[66:90, 43] = (130, 149, 135, 255)
+        self.imagem[45:65, 43] = (130, 149, 135, 255)
+        self.assertIn((38, 66, 12, 54), detectar_candles(self.imagem))
+
+    def test_recupera_corpo_irregular_sem_inventar_coluna_ausente(self):
+        for i in range(20):
+            if i == 14:
+                continue
+            x = 20 + 18*i
+            self.imagem[90:110, x:x+12] = (60, 180, 55, 255)
+            self.imagem[82:120, x+5:x+7] = (60, 180, 55, 255)
+            if i == 6:
+                self.imagem[92:108, x:x+3] = 0
+        caixas = detectar_candles(self.imagem)
+        self.assertEqual([c[0] for c in caixas], [20+18*i for i in range(20) if i != 14])
+
 
 if __name__ == "__main__":
     unittest.main()

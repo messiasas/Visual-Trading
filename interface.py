@@ -1,22 +1,26 @@
 import ctypes
 import tkinter as tk
-from datetime import datetime, timedelta
-from tkinter import messagebox, ttk
+from datetime import datetime
+from tkinter import messagebox
 from time import perf_counter
 
 import cv2 as cv
 import numpy as np
 
 from capture import ScreenCapture
-from analysis.pivos import identificar_pivos, tendencia_m1
-from analysis.support_resistance import MIN_CANDLES
-from analysis.zones import AberturaM1, centro, zonas
+from analysis.pivos import identificar_pivos
+from analysis.grafico import classificar_grafico
+from analysis.zones import AberturaM1, centro, reconstruir_m15, zonas
 from vision.chart_tracker import RastreadorM1, analisar_monitor, orientar_zoom
+from vision.preco import ler_preco
+from vision.escala import calibrar
+from vision.relogio import Relogio, ler_hora
 
 
 FUNDO = "#101824"
 VERDE = "#45e2b1"
 FPS = 5
+CORES_GRAFICO = {"RUIM": "#ff6464", "MÉDIO": "#ffda52", "BOM": VERDE, None: "#b9c9db"}
 
 
 def marcar_monitor(janela, monitor, bordas):
@@ -50,24 +54,20 @@ class Painel:
         self.bordas = []
         self.agendamento = None
         self.previa = None
-        self.janela_historico = None
-        self.ver_historico = tk.Button(janela, text="Histórico (0)", command=self.abrir_historico,
-                                       bg="#21354b", fg="white", relief="flat", cursor="hand2",
-                                       font=("Segoe UI", 11), width=20, pady=6)
-        self.sinal = self.rotulo("", 10, VERDE)
-        self.contagem = self.rotulo("", 12, VERDE)
+        self.m15 = None
+        self.qualidade = None
         self.pivos = []
         self.zoom = self.rotulo("", 10, "#b9c9db")
-        self.status_m1 = self.rotulo("", 10, "#65dafa")
-        self.resumo_m1 = self.rotulo("", 10, "#b9c9db")
+        self.zoom.configure(height=2, width=30)
         self.rastreador = RastreadorM1()
+        self.relogio = Relogio()
+        self.eixo = None
         self.ativo = None
         self.abertura = AberturaM1()
-        self.aviso_ate = 0
-        self.situacao = self.rotulo("", 10, "#ffcb76")
-        self.ver = tk.Button(janela, text="Ver detecções", command=self.abrir_previa,
+        tamanho_botao = dict(font=("Segoe UI", 12, "bold"), width=18, pady=8)
+        self.ver = tk.Button(janela, text="Ver marcações", command=self.abrir_previa,
                              bg="#21354b", fg="white", relief="flat", cursor="hand2",
-                             font=("Segoe UI", 11), width=20, pady=6)
+                             **tamanho_botao)
         janela.title("Visual Trading")
         janela.configure(bg=FUNDO)
         janela.resizable(False, False)
@@ -84,9 +84,9 @@ class Painel:
                                   else "Nenhum monitor encontrado", 10, "#b9c9db")
         self.estado.pack(padx=24, pady=(0, 22))
         self.botao_parar = tk.Button(
-            janela, text="Parar", command=self.parar, font=("Segoe UI", 12, "bold"),
+            janela, text="Parar", command=self.parar, **tamanho_botao,
             bg="#ff7979", activebackground="#ffaaaa", fg=FUNDO, relief="flat",
-            width=18, pady=8, cursor="hand2",
+            cursor="hand2",
         )
 
     def rotulo(self, texto, tamanho, cor):
@@ -111,64 +111,14 @@ class Painel:
 
     def iniciar(self, numero, monitor):
         self.monitor = monitor
-        self.total = 0
         self.opcoes.pack_forget()
-        self.titulo.configure(text=f"Monitorando tela {numero}")
-        self.estado.pack_configure(pady=(16, 16))
-        self.contagem.pack()
-        self.zoom.pack(padx=14, pady=(6, 0))
-        self.status_m1.pack(padx=14, pady=(6, 0))
-        self.resumo_m1.pack(padx=14, pady=(4, 0))
-        self.situacao.pack(padx=16, pady=(4, 12))
-        self.sinal.pack(pady=(0, 8))
-        self.ver.pack(pady=(0, 10))
-        self.ver_historico.pack(pady=(0, 10))
+        self.estado.pack_forget()
+        self.titulo.configure(text=f"Monitor {numero}")
+        self.zoom.pack(padx=24, pady=(12, 18))
+        self.ver.pack(padx=46, pady=(0, 10))
         self.botao_parar.pack(padx=46, pady=(0, 24))
         marcar_monitor(self.janela, monitor, self.bordas)
         self.capturar()
-
-    def abrir_historico(self):
-        if self.janela_historico:
-            self.janela_historico.deiconify()
-            self.janela_historico.lift()
-            return
-        janela = self.janela_historico = tk.Toplevel(self.janela, bg=FUNDO)
-        janela.title("Histórico M1 · sessão atual")
-        janela.protocol("WM_DELETE_WINDOW", self.fechar_historico)
-        tk.Label(janela, text="Hora local · Mais recentes primeiro · Parar limpa o histórico",
-                 bg=FUNDO, fg="#b9c9db", font=("Segoe UI", 10)).pack(pady=10)
-        tk.Label(janela, text="Altura relativa · 1× = mediana da altura total de até 20 velas anteriores",
-                 bg=FUNDO, fg="#b9c9db").pack(pady=(0, 8))
-        colunas = ("ID", "Data", "Abertura", "Fechamento", "Direção", "Corpo", "Pavio sup.", "Pavio inf.", "Altura relativa")
-        ttk.Style(janela).configure("Historico.Treeview", background=FUNDO, fieldbackground=FUNDO,
-                                    foreground="white", rowheight=26)
-        self.lista = ttk.Treeview(janela, columns=colunas, show="headings", style="Historico.Treeview")
-        for nome in colunas:
-            self.lista.heading(nome, text=nome)
-            self.lista.column(nome, width=105, anchor="center")
-        self.lista.tag_configure("alta", foreground=VERDE)
-        self.lista.tag_configure("baixa", foreground="#ff7979")
-        barra = ttk.Scrollbar(janela, command=self.lista.yview)
-        self.lista.configure(yscrollcommand=barra.set)
-        barra.pack(side="right", fill="y")
-        self.lista.pack(fill="both", expand=True)
-        for candle in self.abertura.historico.values():
-            self.inserir_candle(candle)
-
-    def inserir_candle(self, c):
-        m = c.medidas
-        altura = f"{m.altura_relativa:.2f}×".replace(".", ",") if m.altura_relativa is not None else "—"
-        valores = ("#" + c.identificador.split(":")[-1], c.horario_abertura.strftime("%d/%m/%Y"),
-                   c.horario_abertura.strftime("%H:%M:%S"), c.horario_fechamento.strftime("%H:%M:%S"),
-                   c.direcao, f"{m.corpo:.0%}", f"{m.pavio_superior:.0%}",
-                   f"{m.pavio_inferior:.0%}", altura)
-        self.lista.insert("", 0, iid=c.identificador, values=valores, tags=(c.direcao,))
-
-    def fechar_historico(self):
-        if self.janela_historico:
-            self.janela_historico.destroy()
-            self.janela_historico = None
-            self.lista = None
 
     def abrir_previa(self):
         if self.previa is not None:
@@ -181,6 +131,12 @@ class Painel:
         self.previa.bind("<Escape>", lambda e: self.definir_tela_cheia(False))
         self.previa.bind("<Double-Button-1>", lambda e: self.definir_tela_cheia(not self.tela_cheia))
         self.previa.protocol("WM_DELETE_WINDOW", self.fechar_previa)
+        self.lateral = tk.Frame(self.previa, bg="#162338")
+        self.lateral.pack(side="right", fill="y")
+        tk.Label(self.lateral, text="Gráfico", font=("Segoe UI", 12, "bold"),
+                 bg="#162338", fg="white").pack(padx=20, pady=(24, 8))
+        self.nota = tk.Label(self.lateral, width=11, font=("Segoe UI", 14, "bold"), bg="#162338")
+        self.nota.pack(padx=6)
         self.imagem = tk.Label(self.previa, bg=FUNDO, bd=0)
         self.imagem.pack(expand=True)
         self.previa.update_idletasks()
@@ -197,6 +153,7 @@ class Painel:
         self.atualizar_previa()
 
     def atualizar_previa(self):
+        self.nota.configure(text=self.qualidade or "—", fg=CORES_GRAFICO[self.qualidade])
         quadro = cv.cvtColor(np.asarray(self.tela.ultimo_frame), cv.COLOR_BGRA2BGR)
         if self.area:
             x, y, direita, base = self.area
@@ -207,7 +164,8 @@ class Painel:
             cv.rectangle(quadro, (x, y), (x+w-1, y+item.altura_corpo-1), (0, 255, 255), 1)
         altura, largura = quadro.shape[:2]
         if self.tela_cheia:
-            escala = min(self.previa.winfo_width() / largura, self.previa.winfo_height() / altura)
+            disponivel = max(1, self.previa.winfo_width() - self.lateral.winfo_reqwidth())
+            escala = min(disponivel / largura, self.previa.winfo_height() / altura)
         else:
             escala = min(1, 1100 / largura, 650 / altura)
         modo = cv.INTER_AREA if escala < 1 else cv.INTER_LINEAR
@@ -263,101 +221,51 @@ class Painel:
         inicio = perf_counter()
         try:
             frame = self.tela.capturar(self.monitor)
-            horario = datetime.now().astimezone()
+            local = datetime.now().astimezone()
             self.area, self.leituras = analisar_monitor(frame)
+            preco = ler_preco(frame, self.area)
+            self.eixo = calibrar(frame, self.area, preco)
+            leitura = ler_hora(frame) if self.area else None
+            primeira_sincronia = self.relogio.sincronizado is None
+            horario = self.relogio.atualizar(local, inicio, leitura)
+            if primeira_sincronia and self.relogio.sincronizado:
+                self.abertura.sincronizar_inicio(horario)
             self.ativo = self.rastreador.atualizar(frame, self.area, self.leituras)
-            self.zoom.configure(text=orientar_zoom(self.area, self.leituras))
+            aviso, adequado = orientar_zoom(self.area, self.leituras)
+            self.zoom.configure(text=aviso, fg=VERDE if adequado else "#ffcb76")
             fechados = self.leituras[:-1]
             if self.ativo:
                 x, _, w = self.ativo
                 fechados = [c for c in self.leituras if centro(c) < x - .7 * w]
             ref = (horario, self.ativo[0]) if self.ativo else None
-            self.zonas = zonas(fechados, referencia=ref) if ref and len(self.leituras) >= MIN_CANDLES else []
-            self.pivos = identificar_pivos(fechados) if self.ativo and len(self.leituras) >= MIN_CANDLES else []
-            anteriores = self.abertura.confirmados
-            direcao = self.abertura.atualizar(self.ativo, fechados, inicio, horario)
-            if self.abertura.confirmados > anteriores:
-                self.ver_historico.configure(text=f"Histórico ({self.abertura.confirmados})")
-                if self.janela_historico:
-                    self.inserir_candle(self.abertura.ultimo_fechado)
+            self.m15 = reconstruir_m15(fechados, ref, self.eixo)
+            self.qualidade = classificar_grafico(fechados) if ref else None
+            continuar = self.qualidade in ("MÉDIO", "BOM")
+            self.zonas = zonas(fechados, referencia=ref) if continuar else []
+            self.pivos = identificar_pivos(fechados) if continuar else []
+            self.abertura.atualizar(self.ativo, fechados, inicio, horario, escala=self.eixo,
+                                    avaliar_sinal=continuar)
             self.leituras = self.abertura.ids.atribuir(self.leituras, self.ativo, self.abertura.total)
-            numero = self.abertura.id_atual.split(":")[-1]
-            if self.ativo:
-                abertura = self.abertura.ids.abertura_atual
-                previsao = abertura + timedelta(minutes=1)
-                self.status_m1.configure(text=f"M1 #{numero} em formação · hora local\n"
-                                         f"Abriu {abertura:%H:%M:%S} · previsão {previsao:%H:%M:%S}")
-            else:
-                self.status_m1.configure(text="M1 · aguardando referência")
-            if len(self.leituras) < MIN_CANDLES:
-                direcao = None
-            resumo = f"Viradas M1: {self.abertura.total} · Fechamentos lidos: {self.abertura.confirmados}"
-            candle = self.abertura.ultimo_fechado
-            if candle:
-                resumo += (f"\n#{candle.identificador.split(':')[-1]} · {candle.horario_abertura:%H:%M:%S}"
-                           f" → {candle.horario_fechamento:%H:%M:%S}")
-            if self.abertura.ultima_virada is not None and inicio - self.abertura.ultima_virada < 5:
-                if candle is None:
-                    resumo += "\nVirada sem leitura do fechamento"
-                else:
-                    resumo += (
-                        f"\nFechou #{candle.identificador.split(':')[-1]} · {candle.direcao} · corpo {candle.proporcao_corpo:.0%}"
-                        f"\nPavio superior {candle.proporcao_pavio_superior:.0%}"
-                        f" · inferior {candle.proporcao_pavio_inferior:.0%}"
-                    )
-            self.resumo_m1.configure(text=resumo)
-            if direcao:
-                self.aviso_ate = inicio + 4
-                padrao = "martelo verde" if direcao == "PUT" else "martelo invertido"
-                self.sinal.configure(text=f"Simulação {direcao} · {padrao}\nAbertura M1 detectada",
-                                     fg="#ff7979" if direcao == "PUT" else VERDE)
-            elif self.abertura.bloqueio and len(self.leituras) >= MIN_CANDLES:
-                self.aviso_ate = inicio + 4
-                self.sinal.configure(text=self.abertura.bloqueio, fg="#ffcb76")
-            elif inicio >= self.aviso_ate:
-                pronto = self.ativo and len(self.leituras) >= MIN_CANDLES
-                contexto = tendencia_m1(fechados, self.pivos) if pronto else "aguardando dados"
-                permitido = {"alta": "CALL", "baixa": "PUT"}.get(contexto)
-                texto = f"M1 em {contexto} · aguardando {permitido}" if permitido else f"WAIT · {contexto}"
-                self.sinal.configure(text=texto, fg=VERDE if permitido else "#ffcb76")
-            if len(self.leituras) < MIN_CANDLES:
-                self.situacao.configure(text="Quantidade de candles insuficiente", fg="#ffcb76")
-            else:
-                resistencias = sum(z.resistencia for z in self.zonas)
-                self.situacao.configure(text=f"Suportes: {len(self.zonas)-resistencias} · Resistências: {resistencias}"
-                                        if self.ativo else "Aguardando referência M1", fg="white")
-            contagem = f"Candles detectados: {len(self.leituras)}"
-            if self.ativo and len(self.leituras) >= MIN_CANDLES:
-                topos = sum(p.topo for p in self.pivos)
-                contagem += f" · Topos: {topos} · Fundos: {len(self.pivos)-topos}"
-            self.contagem.configure(text=contagem)
             if self.previa is not None:
                 self.atualizar_previa()
         except Exception as erro:
             self.parar()
             messagebox.showerror("Falha no monitoramento", str(erro), parent=self.janela)
             return
-        self.total += 1
-        self.estado.configure(text=f"●  Em execução   ·   {self.total} capturas")
         espera = 1 / FPS - (perf_counter() - inicio)
         self.agendamento = self.janela.after(max(1, round(espera * 1000)), self.capturar)
 
     def parar(self):
         self.fechar_previa()
-        self.fechar_historico()
-        self.ver_historico.pack_forget()
-        self.ver_historico.configure(text="Histórico (0)")
-        self.sinal.pack_forget()
+        self.m15 = None
+        self.qualidade = None
         self.ver.pack_forget()
-        self.contagem.pack_forget()
         self.zoom.pack_forget()
-        self.status_m1.pack_forget()
-        self.resumo_m1.pack_forget()
         self.rastreador = RastreadorM1()
+        self.relogio = Relogio()
+        self.eixo = None
         self.ativo = None
         self.abertura = AberturaM1()
-        self.aviso_ate = 0
-        self.situacao.pack_forget()
         if self.agendamento is not None:
             self.janela.after_cancel(self.agendamento)
             self.agendamento = None
@@ -366,9 +274,9 @@ class Painel:
         self.bordas.clear()
         self.botao_parar.pack_forget()
         self.titulo.configure(text="Selecionar monitor")
-        self.opcoes.pack(before=self.estado, padx=32, pady=22)
+        self.opcoes.pack(padx=32, pady=22)
         self.estado.configure(text="Monitoramento parado")
-        self.estado.pack_configure(pady=(0, 22))
+        self.estado.pack(padx=24, pady=(0, 22))
 
     def fechar(self):
         self.parar()

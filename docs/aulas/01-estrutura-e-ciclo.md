@@ -4,6 +4,51 @@
 
 Módulo 4 em estudo. Aulas recebidas até aqui — 1, 1.1, 1.1.2, 1.2, 2, 3 e 4. Referência para a Fase 05. A revisão completa aguarda o restante do módulo. Os tempos são locais a cada gravação. As interpretações do professor descrevem uma metodologia a testar em simulação.
 
+## Metodologia do usuário para avaliar uma entrada
+
+Sequência relatada pelo usuário para orientar a revisão do Visual Trading. As perguntas abaixo são critérios pessoais. As regras do aplicativo continuam experimentais e a revisão integral das aulas segue pendente.
+
+| Ordem | Pergunta do usuário | O que conferir no aplicativo |
+|---|---|---|
+| 1. Gráfico | O gráfico como um todo está claro, com suportes e resistências visíveis, candles de tamanho regular e pouco pavio? | Verificar como a altura relativa e as proporções dos pavios são usadas no conjunto das velas. Separar irregularidade real de falhas do detector. |
+| 2. Tendência | Há uma tendência clara ou o preço está lateralizado, em disputa entre regiões? | Comparar a leitura dos topos e fundos M1 com exemplos direcionais, laterais e inconclusivos. |
+| 3. Regiões | Que níveis o preço respeita? Após um rompimento, há espaço para um possível pullback? | Examinar os toques e as reações de cada faixa, o rompimento e o eventual retorno. Distinguir um retorno possível de um já observado. |
+| 4. Sinal | Apareceu um padrão de candle na região marcada que sugere respeito ao nível? A próxima vela seguiu a direção esperada? | Identificar primeiro o padrão e a região já conhecida. Usar a próxima vela apenas para avaliar o resultado em simulação. Nenhum padrão garante o movimento. |
+
+### Tópico 1 · Gráfico na prévia
+
+**Classificador revisado após autorização do usuário.** [Comparação das duas versões nos 31 prints](comparacao-31-prints.md). As regras numéricas abaixo são experimentais. A recuperação de 10 e 20 velas continua valendo.
+
+Nas 30 fechadas, procurar dois extremos locais do mesmo lado separados por pelo menos três colunas. Usar apenas extremos com duas velas já fechadas de cada lado. Medir distância e afastamento em alturas medianas. Exigir distância de até 0,5, reação mínima de 0,75 em ambos os testes e nenhum fechamento mais de 0,15 além da faixa entre eles. A reação usa o fechamento do teste e os dois seguintes já observados. Com distância até 0,35 e reação de 1 ou 1,5, elevar a qualidade da região para 2 ou 3. O melhor par pesa em dobro. É uma avaliação visual preliminar, sem mudar a seleção de zonas, a tendência ou os padrões de entrada.
+
+Altura total e corpo são comparados separadamente às respectivas medianas. A exigência sobre pavios pode cair de 18 para 12 corpos predominantes com uma região forte. A variação das somas de cinco corpos consecutivos penaliza trechos irregulares. Com 85 testes passando, falta avaliar a generalização em novos exemplos e o comportamento ao vivo.
+
+**Interpretação confirmada após a terceira série.** Em RUIM é difícil identificar onde o preço pode reagir. Em MÉDIO o gráfico é compreensível, mas exige mais seletividade nas regiões. Em BOM as regiões são claras e respeitadas, mesmo com algumas irregularidades. Nos prints 4 e 8 da série MÉDIO, o usuário apontou o excesso de pavios como possibilidade.
+
+MÉDIO também descreve uma mudança gradual. Um gráfico BOM pode começar a apresentar regiões um pouco confusas. Um RUIM pode voltar a mostrar níveis legíveis antes de exibir reações consistentes.
+
+O usuário definiu mínimo de 30 candles e queda direta para RUIM em mudanças bruscas porque a nova estrutura ainda é incerta. A implementação inicial mantém 30 velas M1 fechadas. Como hipótese do assistente, uma última vela com altura total incluindo pavios ≥ 4 vezes a mediana das 29 anteriores prevalece sobre a pontuação. O fator 4 continua experimental.
+
+**Recuperação aprovada pelo usuário.** Antes, a nota podia voltar a BOM no fechamento seguinte. Agora a vela extrema conta como zero. Até 9 fechamentos posteriores mantém RUIM. Do 10º ao 19º a nota máxima é MÉDIO. A partir do 20º vale a nota obtida nas 30 últimas velas. Um novo evento reinicia o prazo. Em cada quadro o script busca o evento mais recente nas últimas 20 fechadas, usando a mediana das até 29 anteriores visíveis a cada candidata (mínimo de 10 com 30 visíveis). Lacunas e mudanças do recorte podem afetar a reconstrução. 81 testes passaram, incluindo limites, repetição de quadro, novo evento e qualidade insuficiente. Falta validar em gravação e ao vivo.
+
+**Terceira série do usuário · nove exemplos MÉDIO.** A nota é do usuário. Hipóteses visuais do assistente a conferir nos prints 1, 3, 5 e 6 incluem reações identificáveis com pavios e corpos irregulares. Nos prints 2, 4, 8 e 9 há trechos direcionais intercalados com pausas e sobreposições. No 7, vários topos próximos à esquerda antecedem um rompimento e o retorno atravessa a faixa. Comparar com o 7 BOM da segunda série e perguntar o que pesa na nota. Nenhuma regra nova foi validada.
+
+**Segunda série do usuário.** BOM nos prints 1, 2, 4, 5, 6, 7, 8 e 9. RUIM no 3. As justificativas a seguir são hipóteses visuais do assistente. Os prints 4 e 5 parecem mostrar parte do mesmo movimento em escalas diferentes. No 7 há dois topos próximos em altura com recuos visíveis. No 3 também há topos próximos, mas há fortes devoluções entre eles e bastante sobreposição no centro. Nos exemplos 6 e 8 há pavios longos e corpos variados apesar da nota BOM. O usuário confirmou que aceita maior irregularidade nos corpos e pavios quando os suportes e resistências são claros e respeitados. Um candle de sinal durante a formação da região reforça essa avaliação. Não há limites numéricos definidos.
+
+**Exemplos do usuário · primeira série de 13 gráficos RUIM.** Nos exemplos 2, 4 e 7, a tendência visível não compensou a irregularidade no tamanho das velas, a frequência de pavios, a dificuldade de localizar suportes e resistências, a falta de candles-chave nessas regiões e o pouco respeito aos níveis. Esses motivos foram explicitados para os três exemplos. Nos demais, a classificação está confirmada e as justificativas individuais permanecem abertas.
+
+A avaliação geral do usuário já considera a clareza das regiões e como o preço reage nelas. A classificação experimental verifica apenas a existência de uma faixa candidata nesse quesito. O usuário definiu candle-chave como um padrão que sinaliza uma possível entrada, por exemplo o martelo. O usuário inicialmente dispensou esse critério na classificação. Depois esclareceu seu papel como reforço opcional na formação da região. A avaliação do sinal para uma entrada específica fica no tópico 4. O classificador permanece inalterado.
+
+O usuário pediu a classificação à direita das marcações. Pelo exemplo dele, BOM (verde) e MÉDIO (amarelo) liberam a tendência. RUIM (vermelho) e a ausência de dados (—) bloqueiam a análise posterior. A captura continua para detectar mudanças. Regras de passagem dos demais tópicos ficam para suas respectivas revisões.
+
+Hipótese experimental do assistente, pendente dos prints do usuário. Nas últimas 30 velas fechadas visíveis, contar um ponto por condição atendida.
+
+- Pelo menos 21 alturas totais entre 50% e 150% da mediana.
+- Pelo menos 18 corpos ocupando 60% ou mais da altura total.
+- Ao menos uma faixa candidata com toques repetidos, antes da seleção por tendência.
+
+Três pontos dão BOM, dois MÉDIO e zero ou um RUIM. A largura de zoom não entra na nota. A reprodução de quadros em 00:15, 01:45, 04:00 e 06:05 da gravação 215755 resultou em quatro RUIM. Isso não valida os limites. Comparar com os exemplos comentados antes de ajustar e aguardar validação em cada tópico.
+
 ## Primeira aplicação autorizada durante o módulo
 
 O filtro M1 já restringe as simulações aos martelos em região favorável e na direção dos dois últimos topos e fundos alternados. Os demais ajustes aguardam a revisão do módulo. Parâmetros experimentais do aplicativo: 30 velas fechadas recentes, último pivô com até 10 velas posteriores e diferença superior a 10% da altura mediana das últimas 20 velas (mínimo de 1 pixel). Um fechamento além do último fundo na alta ou topo na baixa suspende a direção. Não há classificação automática de Wyckoff nem leitura M15 nesta etapa.

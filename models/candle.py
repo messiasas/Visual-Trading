@@ -13,6 +13,14 @@ class MedidasNormalizadas(NamedTuple):
     altura_relativa: float | None
 
 
+class OHLC(NamedTuple):
+    """Preços estimados no quadro em que o candle fechado foi observado."""
+    abertura: float
+    maxima: float
+    minima: float
+    fechamento: float
+
+
 class Candle(NamedTuple):
     """Uma observação visual. Y cresce para baixo e os limites são inclusivos."""
 
@@ -24,6 +32,7 @@ class Candle(NamedTuple):
     horario_abertura: datetime | None = None
     horario_fechamento: datetime | None = None  # Ausente durante a formação.
     medidas: MedidasNormalizadas | None = None
+    ohlc: OHLC | None = None
 
     def normalizar(self, anteriores: list["Candle"]) -> "Candle":
         # Apenas velas do mesmo quadro compartilham a escala vertical.
