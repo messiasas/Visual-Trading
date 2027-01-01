@@ -11,6 +11,21 @@ from vision.chart_tracker import orientar_zoom
 
 
 class TestGrafico(unittest.TestCase):
+    def test_margens_da_nota(self):
+        from analysis.grafico import nota_com_histerese
+        nota = None
+        for pontos, esperado in [(44,"RUIM"), (45,"MÉDIO"), (74,"MÉDIO"),
+                                 (75,"BOM"), (65,"BOM"), (64,"MÉDIO"),
+                                 (35,"MÉDIO"), (34,"RUIM"), (None,None)]:
+            nota = nota_com_histerese(pontos, nota)
+            self.assertEqual(nota, esperado)
+
+    def test_histerese_respeita_mudanca_brusca(self):
+        with patch("analysis.grafico._qualidade_regioes", return_value=3):
+            for n, esperado in [(0,"RUIM"), (9,"RUIM"), (10,"MÉDIO"),
+                                (19,"MÉDIO"), (20,"BOM")]:
+                self.assertEqual(classificar_grafico(self.sequencia(30+n), anterior="BOM"), esperado)
+
     def test_reacoes_em_suporte_e_resistencia(self):
         # Dois fundos com afastamento e sua imagem espelhada.
         fundos = [70, 80, 100, 80, 60, 80, 100, 80, 60]
@@ -116,9 +131,12 @@ class TestPainel(unittest.TestCase):
         painel = Painel(raiz, tela)
         painel.rastreador.atualizar = Mock(return_value=(500, 50, 12))
         painel.abertura.atualizar = Mock()
+        direcao = self.enterContext(patch("interface.classificar_tendencia"))
         for nota, cor, liberar in (("BOM", "#45e2b1", True), ("MÉDIO", "#ffda52", True),
                                     ("RUIM", "#ff6464", False), (None, "#b9c9db", False)):
             classificar.return_value = nota
+            direcao.reset_mock()
+            direcao.return_value = "ALTA" if nota == "BOM" else None
             zonas.reset_mock()
             pivos.reset_mock()
             if painel.previa is None:
@@ -131,9 +149,32 @@ class TestPainel(unittest.TestCase):
             self.assertEqual(painel.lateral.pack_info()["side"], "right")
             self.assertEqual(painel.nota.cget("text"), nota or "—")
             self.assertEqual(painel.nota.cget("fg"), cor)
+            self.assertEqual(direcao.called, liberar)
+            self.assertEqual(painel.nota_tendencia.cget("text"),
+                             ("ALTA" if nota == "BOM" else "SEM DADOS") if liberar else "—")
             self.assertEqual(zonas.called, liberar)
             self.assertEqual(pivos.called, liberar)
             self.assertEqual(painel.abertura.atualizar.call_args.kwargs["avaliar_sinal"], liberar)
+            if nota == "BOM":
+                for direcao_visual in ("ALTA", "BAIXA"):
+                    painel.tendencia = direcao_visual
+                    painel.atualizar_previa()
+                    self.assertEqual(painel.nota_tendencia.cget("text"), direcao_visual)
+                    self.assertEqual(painel.nota_tendencia.cget("fg"), "#45e2b1")
+                for tendencia, tipo, cautela in (
+                    ("BAIXA", "SUPORTE", True), ("ALTA", "SUPORTE", False),
+                    ("ALTA", "RESISTÊNCIA", True), ("LATERAL", "RESISTÊNCIA", False),
+                    ("BAIXA", "LTB", False), ("ALTA", "LTA", False),
+                    ("BAIXA", "SUPORTE", True), ("BAIXA", None, False),
+                ):
+                    painel.tendencia = tendencia
+                    painel.regiao = Mock(tipo=tipo, y=70) if tipo else None
+                    painel.atualizar_previa()
+                    self.assertEqual(painel.nota_regiao.cget("text"), tipo or "—")
+                    self.assertEqual(bool(painel.aviso_regiao.winfo_manager()), cautela)
+                    if cautela:
+                        self.assertEqual(painel.aviso_regiao.cget("text"), "Cautela")
+                        self.assertEqual(painel.aviso_regiao.cget("fg"), "#ffda52")
         painel.parar()
 
     @patch("interface.messagebox.showerror")
@@ -149,10 +190,50 @@ class TestPainel(unittest.TestCase):
             painel.botoes[0].invoke()
             erro.assert_not_called()
             self.assertEqual([w.cget("text") for w in raiz.pack_slaves()
-                              if isinstance(w, tk.Button)], ["Ver marcações", "Parar"])
+                              if isinstance(w, tk.Button)], ["Ver marcações", "Treinamento", "TESTES", "Parar"])
             self.assertIn(painel.zoom, raiz.pack_slaves())
             self.assertIsNotNone(painel.agendamento)
             painel.botao_parar.invoke()
             self.assertIsNone(painel.agendamento)
             self.assertIn(painel.opcoes, raiz.pack_slaves())
             self.assertNotIn(painel.zoom, raiz.pack_slaves())
+
+class TestLote(unittest.TestCase):
+    def test_avancar_pular_repetidos_e_erro(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        import coleta
+        raiz = tk.Tk()
+        raiz.withdraw()
+        self.addCleanup(raiz.destroy)
+        pasta = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch("coleta.BASE", pasta))
+        self.enterContext(patch("interface.filedialog.askopenfilenames",
+                                return_value=("a", "a", "invalido", "b", "c")))
+        def ler(nome):
+            if nome == "invalido":
+                raise ValueError("Poucos candles")
+            return np.full((40, 80, 3), ord(nome), np.uint8), dict(m1_confirmado=False, candles_px=[])
+        self.enterContext(patch("coleta.importar", side_effect=ler))
+        painel = Painel(raiz, Mock(monitores=[]))
+        painel.abrir_treino()
+        tela = painel.treino
+        tela.withdraw()
+        botoes = {b.cget("text"): b for linha in tela.winfo_children()
+                  for b in linha.winfo_children() if isinstance(b, tk.Button)}
+        botoes["Importar prints"].invoke()
+        with patch.object(painel, "escolher_motivos", return_value=["excesso_pavios", "regioes_claras"]):
+            botoes["Motivos (0)"].invoke()
+        with patch("coleta.salvar", side_effect=OSError), patch("interface.messagebox.showwarning") as aviso:
+            botoes["BOM"].invoke()
+            aviso.assert_called_once()
+        botoes["BOM"].invoke()
+        tela.after(100, raiz.quit)
+        raiz.mainloop()
+        botoes["Pular"].invoke()
+        botoes["MÉDIO"].invoke()
+        self.assertEqual(coleta.contagem(), {"BOM": 1, "MEDIO": 1, "RUIM": 0})
+        motivos = {nota: coleta.ler_motivos(chave) for _, chave, nota in coleta.listar()}
+        self.assertEqual(motivos, {"BOM": ["excesso_pavios", "regioes_claras"], "MEDIO": []})
+        self.assertEqual(str(botoes["BOM"]["state"]), "disabled")
+        self.assertEqual(botoes["Importar prints"]["text"], "Importar prints")

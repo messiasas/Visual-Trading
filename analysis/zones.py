@@ -7,6 +7,7 @@ from models.candle import Candle, OHLC
 from analysis.pivos import identificar_pivos, tendencia_m1
 
 from analysis.support_resistance import (
+    cortes_repetidos,
     MIN_CANDLES, MIN_CONFIRMACOES, MIN_REGIAO, faixas_para_avaliar, toque_espacado,
 )
 
@@ -138,7 +139,7 @@ def reconstruir_m15(fechados, referencia, escala):
     return QuartoM15(fim - timedelta(minutes=15), fim, ohlc)
 
 
-def selecionar_zonas(candidatas, fechados, referencia):
+def selecionar_zonas(candidatas, fechados, referencia, *, respeitadas=None):
     amplitude = max(1, median(c.caixa[3] for c in fechados[-20:]))
     pivos = identificar_pivos(fechados)
     tendencia = tendencia_m1(fechados, pivos)
@@ -148,6 +149,9 @@ def selecionar_zonas(candidatas, fechados, referencia):
         if z.rompida or z.pendente or len(z.contatos) < MIN_CONFIRMACOES:
             continue
         z.inicio = z.contatos[0]
+        posteriores = (c for c in fechados if centro(c) >= z.inicio)
+        if cortes_repetidos(posteriores, (z.topo + z.base)/2):
+            continue
         estrutural = any(p.topo == z.resistencia and z.inicio <= centro(p.candle)
                          and z.topo <= p.y <= z.base for p in pivos)
         z.m15 = any(z.topo <= y <= z.base for y in extremos)
@@ -160,6 +164,8 @@ def selecionar_zonas(candidatas, fechados, referencia):
                    + min(2, forte) + estrutural + z.m15 + 2 * favoravel
                    - min(3, distancia / amplitude * .25))
         validas.append(z)
+    if respeitadas is not None:
+        respeitadas.extend(validas)
     escolhidas = []
     for z in sorted(validas, key=lambda z: (z.forca, z.contatos[-1]), reverse=True):
         if sum(a.resistencia == z.resistencia for a in escolhidas) >= 2:
@@ -172,9 +178,42 @@ def selecionar_zonas(candidatas, fechados, referencia):
     return escolhidas
 
 
-def zonas(fechados, *, reservados=1, referencia=None):
+def _limites_corpos(fechados):
+    """Piso ou teto observado em três corpos separados por uma vela ou mais."""
+    margem = max(1, round(.05 * median(c.caixa[3] for c in fechados[-30:])))
+    for resistencia in (False, True):
+        lado = -1 if resistencia else 1
+        bordas = [c.topo_corpo if resistencia else c.base_corpo for c in fechados]
+        niveis = {y+d for y in bordas for d in range(-margem, margem+1)}
+        for nivel in sorted(niveis):
+            indices = []
+            for i, y in enumerate(bordas):
+                if lado*(y-nivel) > margem:
+                    indices.clear()
+                elif abs(y-nivel) <= margem and (not indices or i-indices[-1] >= 2):
+                    indices.append(i)
+            if len(indices) < MIN_CONFIRMACOES:
+                continue
+            pontos = [bordas[i] for i in indices]
+            central = max(max(pontos)-margem, min(min(pontos)+margem, round(median(pontos))))
+            if central != nivel:
+                continue
+            contatos = [int(centro(fechados[i])) for i in indices]
+            reacoes = [max(lado*(nivel-c.fechamento) for c in fechados[i:i+5])
+                       for i in indices]
+            fim = fechados[-1].caixa[0] + fechados[-1].caixa[2] - 1
+            yield Zona(resistencia, contatos[0], fim, nivel-margem, nivel+margem,
+                       contatos, reacoes)
+
+
+def zonas(fechados, *, reservados=1, referencia=None, rompidas=None, respeitadas=None,
+          por_corpos=False):
     if len(fechados) + reservados < MIN_CANDLES:
         return []
+    if por_corpos:
+        trecho = fechados[-60:]
+        return selecionar_zonas(_limites_corpos(trecho), trecho, referencia,
+                                respeitadas=respeitadas)
     largura = median(c.caixa[2] for c in fechados)
     resultado = []
     for faixa in faixas_para_avaliar(fechados):
@@ -197,6 +236,12 @@ def zonas(fechados, *, reservados=1, referencia=None):
             if len(zona.contatos) < MIN_CONFIRMACOES:
                 continue
             if zona.rompida:
+                if rompidas is not None:
+                    rompidas.append(zona)
+                # Não reiniciar a contagem de cortes ao inverter o papel do nível.
+                desde_origem = (c for c in fechados if centro(c) >= zona.contatos[0])
+                if cortes_repetidos(desde_origem, (topo + base)/2):
+                    continue
                 retorno = [c for c in fechados if c.caixa[0] > zona.fim]
                 if len(retorno) < MIN_REGIAO:
                     continue
@@ -204,7 +249,7 @@ def zonas(fechados, *, reservados=1, referencia=None):
                             topo, base, [], [], invertida=True)
                 medir(zona, retorno, largura)
             resultado.append(zona)
-    return selecionar_zonas(resultado, fechados, referencia)
+    return selecionar_zonas(resultado, fechados, referencia, respeitadas=respeitadas)
 
 
 def sinal_call(fechados, referencia=None):

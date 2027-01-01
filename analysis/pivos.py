@@ -43,10 +43,7 @@ def identificar_pivos(fechados: list[Candle]) -> list[Pivo]:
     return sorted(resultado, key=lambda p: p.candle.caixa[0])
 
 
-def tendencia_m1(fechados: list[Candle], pivos: list[Pivo]) -> str:
-    """Usa somente extremos confirmados na escala do quadro atual."""
-    if len(fechados) + 1 < MIN_CANDLES:
-        return "dados insuficientes"
+def ondas_confirmadas(fechados, pivos):
     # Uma estrutura distante não deve voltar a valer ao reduzir o zoom.
     limite = fechados[-30].caixa[0]
     ondas = []
@@ -62,6 +59,14 @@ def tendencia_m1(fechados: list[Candle], pivos: list[Pivo]) -> str:
                 ondas[-1] = p
         else:
             ondas.append(p)
+    return ondas
+
+
+def tendencia_m1(fechados: list[Candle], pivos: list[Pivo]) -> str:
+    """Usa somente extremos confirmados na escala do quadro atual."""
+    if len(fechados) + 1 < MIN_CANDLES:
+        return "dados insuficientes"
+    ondas = ondas_confirmadas(fechados, pivos)
     if len(ondas) < 4:
         return "sem sequência confirmada"
     recentes = ondas[-4:]

@@ -55,6 +55,8 @@ O filtro M1 já restringe as simulações aos martelos em região favorável e n
 
 ## Atualização posterior · seleção de regiões
 
+**Exemplo posterior do usuário · dois níveis horizontais.** No recorte com máxima 0,053155 o usuário mantém a linha superior, testada por baixo como resistência, e descarta a inferior quando vários corpos passam a atravessá-la em ambos os sentidos. Uma região pode perder validade depois de marcada. Avaliar somente as velas disponíveis em cada instante. Distinguir cruzamentos de corpos de pavios que testam o nível e retornam. Não foi definido um limite numérico para cruzamentos alternados.
+
 O filtro de zonas passou a usar uma referência visual M15 opcional. Usa o relógio local e a posição das 15 velas M1 do quarto anterior na mesma captura. Dispensa o bônus quando faltam colunas. Não reconstrói preços absolutos. O rótulo M15 sinaliza coincidência com um extremo daquele bloco.
 
 São exibidas até três regiões, no máximo duas por lado. A seleção compara toques espaçados, pivôs, direção M1, distância e deslocamento dos fechamentos até quatro velas após cada visita. Saídas fortes de faixas são uma aproximação visual da aula 4. Não há identificação de participantes ou confirmação de uma fase de Wyckoff.
@@ -205,3 +207,4 @@ Os nomes das fases descrevem a interpretação do professor. A captura M1 mostra
 - Tolerância para extremos equivalentes, tamanho mínimo de corpo e definição de falso rompimento.
 - As regras do projeto de três toques espaçados e duas velas de confirmação por lado são escolhas prévias. Estas aulas não especificam esses números.
 - Verificar exemplos com reprodução progressiva, ocultando velas futuras. Registrar separadamente o horário do extremo e o horário em que ele ficou conhecido. Os exemplos ilustrados não medem taxa de acerto.
+**Implementação experimental dos cortes horizontais.** Dois corpos em sentidos opostos atravessando o centro do nível em dez velas descartam a marcação e o crédito daquela região na qualidade. A margem em cada lado é 15% da altura mediana, no mínimo um pixel. Pavios não contam. No recorte original sem linhas restou a resistência superior. A regra numérica é hipótese do app.

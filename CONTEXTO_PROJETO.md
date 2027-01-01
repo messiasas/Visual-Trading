@@ -2,6 +2,80 @@
 
 ## Ponto de retomada
 
+**Janelas independentes da IQ Option.** Escolher janela → Analisar → Outra janela. Captura por identificador do Windows com windows-capture 2.0.1, mantendo a alternativa MSS por monitor. Teste ao vivo curto em duas janelas identificou 56 e 78 candles e marcador M1 em ambas. 140 testes passaram. Validar desempenho prolongado, virada M1 e testes simultâneos. Ver docs/aulas/coleta.md.
+
+**TESTES · intervalo entre prints.** Substitui a espera inicial. Primeiro print imediato ao coincidir os filtros, próximo liberado pelo intervalo após a captura. Zero mantém um por ocorrência. 137 testes passaram com relógio simulado. Validar o contador em uso ao vivo. Ver docs/aulas/coleta.md.
+
+**Região · confirmação no fechamento.** A prévia e os prints preservam suporte, resistência, LTA e LTB enquanto o mesmo M1 está em formação. 137 testes passaram. Validar ao vivo cruzamento e retorno, perda do marcador e reescala. Sem alterar os critérios de sinal.
+
+**TESTES · filtros simultâneos.** Substituídos os relógios independentes por uma contagem conjunta opcional. Zero salva imediatamente uma vez por ocorrência. 133 testes passaram. Validar ao vivo BOM ou MÉDIO com ALTA e SUPORTE. Ver docs/aulas/coleta.md.
+
+**Região · cautela implementada.** Aviso amarelo sob SUPORTE em BAIXA e RESISTÊNCIA em ALTA. Seleção e sinais preservados. 128 testes passaram. Validar a leitura do aviso ao vivo. RRC segue pausado.
+
+**Região · referências aprovadas.** Exemplos 3 e 5 (cf6f97e6 e e0324824) validam pequenos suportes em alta. Usuário considera a direção ao avaliar a força. Próximo ponto é definir como pesar alinhamento e distância na seleção, mantendo RRC pausado. Ver notas de tendências.
+
+**Região por corpos implementada no painel.** Três contatos com uma vela intermediária no mínimo, abertura e fechamento equivalentes. RRC pausado no painel. Os dois recortes anteriores perderam as três faixas antigas. 128 testes passaram. Validar a tolerância em exemplos positivos ao vivo antes de avançar. Sinais, classificação de Gráfico e Tendência preservados.
+
+**Prioridade atual · suportes e resistências pelos corpos.** Pausar o estudo de RRC. Usuário exige limite recorrente nas bordas dos corpos. Ver revisão dos prints em docs/aulas/02-tendencias.md. Próximo teste é comparar o alinhamento das bases e dos topos dos corpos com as marcações anteriores. Critério registrado, detector ainda inalterado.
+
+**Região em validação.** Painel identifica SUPORTE, RESISTÊNCIA, LTA, LTB ou RRC candidato e destaca o nível em azul-claro. Ver critérios nas notas de tendências. 126 testes passaram. Recorte f8f3b73a com posição atual estimada manualmente selecionou LTA. Validar ao vivo proximidade, empates e retornos de alta e baixa com o usuário. Sinal e execução permanecem sem alterações.
+
+**Painel de Tendência.** ALTA e BAIXA em verde. Sem mudança nos critérios. Pendente validar ao vivo correções, inversões e conflitos entre diagonais e pivôs.
+
+**Referência positiva de canal de alta.** Usuário aprovou as marcações no recorte f8f3b73a. Reprodução isolada BOM e ALTA, com duas LTAs e canal. Ver notas de tendências. Preservar esse caso em ajustes futuros e seguir com a validação ao vivo.
+
+**Estabilidade de Gráfico e Tendência.** Painel com histerese e manutenção da diagonal ou leitura de pivôs. Em 98 exemplos por prefixos, trocas de nota 388 → 274 e de direção 325 → 293 com o mesmo filtro de qualidade. 121 testes passaram. Ver limites e método nas notas de tendências. Validar em simulação ao vivo a demora após inversão, rolagem e troca de ativo. Sem mudanças em sinais ou treinamento.
+
+**Tendência após rompimento.** Pausa após quebra de LTA/LTB pode dar INDEFINIDA. No novo recorte a nota caiu para RUIM e bloqueou a tendência. 117 testes passaram. Validar em simulação ao vivo com nota MÉDIO ou BOM e observar a saída da pausa.
+
+**Tendência · quatro recortes do usuário.** Implementados INDEFINIDA, TRANSIÇÃO e SEM DADOS. Reproduções com e sem exclusão da última detecção em vez da referência visual deram ALTA, BAIXA, TRANSIÇÃO, ALTA. Ver [notas](docs/aulas/02-tendencias.md). Validar em simulação ao vivo o reteste e as transições. Preservados veto de sinal M1, base e coleta.
+
+**Autorização pontual · Gráfico e Tendência.** Implementados canais, força, organização e confluência interna nas últimas 60 velas fechadas. Tendência só após BOM ou MÉDIO. Região e Sinal são rótulos sem novas decisões. Sem alterações na coleta ou treinamento. Ver [critérios e comparação](docs/aulas/02-tendencias.md#painel-de-gráfico-e-tendência). 112 testes passaram. Próximo passo é validar ao vivo direção, canais e bloqueio ao mudar para RUIM. Não avançar às próximas etapas sem validação.
+
+**Região de 5 toques / inversão · ajuste aplicado.** Segundo corte de corpo pelo centro invalida o nível, inclusive na inversão. Print reproduzido sem a faixa indevida, com o outro suporte preservado. 104 testes passaram. Nos 98 exemplos, concordância de 58 para 59 e RUIM liberados de 21 para 19. Validar ao vivo um rompimento isolado com pullback e o segundo corte. Ver [pauta](docs/aulas/pauta.md).
+
+**Módulo 5 · aulas 5 e 6 registradas.** Dez aulas recebidas. [Notas](docs/aulas/02-tendencias.md) e [pauta](docs/aulas/pauta.md) cobrem o início, percurso e chegada no EUR/USD e a convergência de três referências no GBP/JPY. Sem mudanças no app ou na base. Aguardar próximas aulas ou indicação de fim do envio.
+
+**Módulo 5 · aula 4.1 registrada.** Oito aulas recebidas. [Notas](docs/aulas/02-tendencias.md) e [pauta](docs/aulas/pauta.md) distinguem duas escalas de 50%, aproximação do suporte e retorno após ruptura no NZD/USD. Sem mudanças no app ou na base. Aguardar novas aulas ou indicação de fim do envio.
+
+**Decisão do usuário · contexto local.** Com candles muito irregulares e um suporte, resistência, LTA ou LTB de excelente qualidade, classificar como MÉDIO e continuar a avaliação. Uma possível entrada nesse cenário exige candle-chave na própria região. RUIM continua bloqueado. Decisão registrada sem alteração no app.
+
+**Análise da base com 98 exemplos.** Ver [coleta](docs/aulas/coleta.md). O classificador por regras concordou em 32 das 65 novas capturas. Priorizar a revisão humana dos três RUIM avaliados como BOM. Nenhum modelo treinado nem estratégia alterada.
+
+**Validação do usuário · suporte inferior sob LTB.** Considera a linha inferior rompida mesmo após o retorno da vela verde. Registrado na pauta, sem alterar o app. A eventual inversão de função permanece em aberto.
+
+**Diagnóstico de horizontais sob LTB.** Dois prints reproduzidos sem M1 ao vivo. Ver [pauta](docs/aulas/pauta.md). A diagonal não bloqueia horizontais. Diferenciar histórico de regiões e zonas ainda ativas. Sem mudança no aplicativo.
+
+**Módulo 5 · aulas 3.1 e 4 registradas.** Sete aulas recebidas. Ver [notas](docs/aulas/02-tendencias.md) e [pauta](docs/aulas/pauta.md). CAD/JPY mostra uma operação assumida como contratendência e um suporte anterior ao recorte habitual. EUR/GBP distingue fechamento perto do canal de abertura seguinte afastada. Sem alterações no app ou treinamento. Aguardar próximas aulas ou aviso de fim do envio.
+
+**Decisão vigente do usuário · aulas como referência.** Os critérios de gráfico, tendência, região e candle-chave ainda estão em definição. Por enquanto, registrar as aulas e usá-las para discutir o app atual e propostas futuras. Não incorporar ensinamentos ao código, à estratégia ou ao treinamento sem novo pedido explícito. A conclusão do envio das aulas permite a revisão conjunta, sem autorizar implementação automática. Consultar a [pauta por tópico](docs/aulas/pauta.md) e validar um tópico por vez.
+
+**Módulo 5 · aulas 2 e 3 assistidas.** Tempos e exemplos em docs/aulas/02-tendencias.md. Retomada após correção no AUD/CAD e ruptura de linha curta dentro de baixa no EUR/AUD. Pendente diferenciar abertura e fechamento além da linha em reprodução. Sem mudanças na estratégia ou no treinamento. Aguardar próximas aulas ou indicação de fim do envio.
+
+**Motivos opcionais.** 15 opções na coleta e na galeria, sem alterar a nota automática. 101 testes passaram e a seleção foi exercitada em janela de teste. Validar o fluxo em lote com o usuário. Comparação de modelos e ajustes matemáticos continuam para uma etapa futura.
+
+**Importação em lote.** Treinamento permite selecionar vários prints e avançar automaticamente ao salvar ou pular. 101 testes passaram em base de teste. Validar um lote real. Motivos opcionais de classificação em discussão, ainda sem coleta.
+
+**Treinamento → Meus gráficos.** Galeria com filtro, correção de nota e exclusão confirmada para lixeira local. 100 testes passaram. Navegação e alterações exercitadas em base temporária. Base real preservada com 27 exemplos. Próximo passo é validar a revisão no app.
+
+**Base inicial salva e verificada.** 27 pares PNG e JSON com notas do usuário, 6 BOM, 9 MÉDIO e 12 RUIM. Continuar a coleta com sequências novas. Ver docs/aulas/coleta.md.
+
+**Coleta para as duas IAs.** A tela Treinamento permite importar ou capturar, revisar o recorte congelado e salvar a nota humana junto com PNG e JSON. Ver [guia](docs/aulas/coleta.md). 99 testes passaram. Exercício temporário com 31 prints gerou 27 pares e recusou quatro por quantidade. Botões verificados com monitor simulado e importação. Próximo teste ao vivo pelo usuário, conferir recorte e contagens após reabrir. Aguardar validação antes de treinar modelos. Nenhuma alteração nas decisões da estratégia.
+
+**EUR/USD OTC · 1,045985.** Corrigida a nota ausente sem referência M1. Reprodução do painel com captura simulada do print, 91 detecções, 90 usadas, RUIM e LTA rompida em cinza. Antes da queda, MÉDIO e LTA com quatro contatos. Sem M1 não avaliar sinais. 94 testes passaram. Próximo teste em simulação ao vivo com e sem painel lateral, verificando a nota e o término da linha. Aguardar validação.
+
+**Retomada · validar marcações ao vivo.** Filtro de cortes horizontais e ajuste de LTA/LTB implementados. No recorte sem marcações de 0,053155 restou a resistência superior. No novo recorte de alta, 47 fechados, quatro contatos e MÉDIO com e sem a diagonal azul. Estrutura de pivôs M1 permanece independente. 92 testes passaram, 24/27 notas corretas nos 31 recortes, quatro sem nota. Conferir a projeção nos últimos corpos e o desaparecimento de horizontais cortadas em simulação. Aguardar validação do usuário.
+
+**Tópico 2 · LTA e LTB implementadas na prévia e na qualidade.** O usuário autorizou considerar diagonais claras para MÉDIO ou BOM. Ver [critérios e resultados](docs/aulas/02-tendencias.md). LTA azul, LTB rosa, pontos de contato. A diagonal não substitui o veto de direção M1. 89 testes passaram. Nos 31 prints de calibração, 24/27 contra 23/27, quatro sem nota. Nos cinco recortes de alta houve LTA, mas a segunda linha curta do último ainda não foi confirmada. Conferir ao vivo com M1, especialmente linhas simultâneas, tolerância do corpo e perda da referência. Não avançar de tópico sem validação.
+
+**Tópico 2 · Respeito à LTA confirmado pelo usuário.** Se o pavio inferior atravessa a linha e o corpo inteiro permanece acima, a LTA continua respeitada. Se a vela forma um martelo, o usuário reconhece um possível sinal a estudar no tópico 4. Ver exemplo da LTA curta nas notas do módulo 5. Sem mudança no script.
+
+**Tópico 2 · Quatro recortes com possíveis LTAs.** Testados separadamente, os prints 1 e 2 deram RUIM e alta, 3 e 4 deram MÉDIO e alta. Ver notas do módulo 5. O usuário levantou a possibilidade de considerar diagonais respeitadas na qualidade do gráfico. Sem alteração de regras.
+
+**Diagnóstico pontual EUR/USD M1.** Print recortado sem painel ACIMA, 59 detecções, mediana 14 px. Sem área automática, sem nota. Com a posição visual da vela ativa, 58 fechadas dão MÉDIO, com e sem volume. O contador M1 ao lado do ponto não está visível. Em teste com margem simulada de 76 px, localizar_preco apontou x≈1040 no recorte em vez de 1098, levando a RUIM. Falta captura integral para confirmar a causa ao vivo. Nenhuma regra alterada.
+
+**Decisão para o tópico 4 · Sinal.** Em lateralização confirmada, o usuário quer futuramente avaliar tanto CALL quanto PUT em simulação. O candle-chave de confirmação deverá indicar se há entrada. Distinguir lateralização de estrutura indefinida ou dados insuficientes. Até definir e implementar essa confirmação, manter WAIT na lateralização. Preservar o veto contra tendência M1 definida.
+
 **Escopo do tópico 2 definido pelo usuário.** Focar a movimentação terciária observada no M1. Dispensar a classificação automática em primária, secundária e terciária. O último M15 fechado pode contextualizar o movimento maior. Uma vela isolada informa a direção daquele intervalo, sem confirmar tendência maior. Nenhum novo filtro M15 foi definido.
 
 **Tópico 2 · Tendência.** O usuário iniciou o tema com as aulas 1.1, 1.1.2 e 1.1.3 do módulo 5. [Notas com tempos e comparação com o programa](docs/aulas/02-tendencias.md). Priorizar a leitura da terciária e distinguir quebra de canal, lateralização e rompimento da faixa. O professor discute operações nos dois sentidos dentro da faixa. Permanece o veto do usuário contra M1. Sem alterações no script. Aguardar os próximos exemplos ou aulas e o aviso de fim do envio para revisão integral. Validação independente do tópico 1 continua pendente.

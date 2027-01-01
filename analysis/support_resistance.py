@@ -125,3 +125,15 @@ def identificar_faixas(leituras, *, reservados=0):
                                   else candidata.resistencia, anterior.suporte if anterior.suporte is not None
                                   else candidata.suporte)
     return sorted(faixas.values())
+
+
+def cortes_repetidos(candles, nivel):
+    """O segundo corpo que corta o meio invalida a região, independentemente da cor."""
+    cortou = False
+    for c in candles:
+        # Um pixel de folga para arredondamento das bordas na captura.
+        if c.topo_corpo < nivel - 1 and c.base_corpo > nivel + 1:
+            if cortou:
+                return True
+            cortou = True
+    return False

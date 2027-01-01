@@ -1,5 +1,7 @@
 # Qualidade do gráfico · comparação das duas versões
 
+**Rodada posterior com LTA e LTB.** Repetindo os mesmos 31 recortes e a exclusão da última detecção, apenas C2 mudou de RUIM para MÉDIO. A concordância passou de 23/27 para 24/27 (88,9%). Permanecem A2 e A7 liberados indevidamente e C8 bloqueado. Quatro sem nota. A tabela abaixo preserva a comparação anterior à inclusão das diagonais.
+
 A, B e C seguem a ordem das três séries enviadas. B3 é RUIM. Os 31 recortes passaram pelo mesmo detector. Em ambos os testes excluímos a última detecção como possível vela em formação. O número de velas disponíveis foi conferido em cada imagem. Quatro ficaram abaixo do mínimo de 30. Sem avaliação da referência M1 ao vivo.
 
 | Medida | Antes | Depois |

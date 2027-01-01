@@ -95,6 +95,16 @@ def analisar_monitor(frame):
     return area, leituras
 
 
+def sequencia_visual(leituras):
+    """Sem M1, reservar a última detecção e conferir a grade das 30 anteriores."""
+    if len(leituras) < 31:
+        return False
+    amostra = leituras[-31:]
+    passos = np.diff([c.caixa[0]+c.caixa[2]/2 for c in amostra])
+    passo = median(passos)
+    return passo > 0 and sum(abs(d-passo) <= .25*passo for d in passos) >= 27
+
+
 def orientar_zoom(area, leituras) -> tuple[str, bool]:
     """Avalia apenas a largura visual dos corpos, sem bloquear a captura."""
     if area is None:
