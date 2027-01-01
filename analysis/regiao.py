@@ -2,8 +2,9 @@
 from dataclasses import dataclass, replace
 from statistics import median
 
-from analysis.zones import Zona, medir, centro
+from analysis.zones import Zona, medir, centro, confirmada_por_corpos
 from analysis.movimento import avancos_mesmo_grafico
+from analysis.padroes import referencias
 from analysis.support_resistance import cortes_repetidos, MIN_REGIAO
 
 
@@ -12,6 +13,10 @@ class Regiao:
     tipo: str
     y: float
     distancia: float
+    forca: str = "MÉDIA"
+    confluencias: tuple = ()
+    margem: float = 0
+    piso_rrc: bool = False
 
 
 @dataclass
@@ -23,6 +28,9 @@ class MarcacoesM1:
     zonas: list
     respeitadas: list
     regiao: Regiao | None = None
+    rompidas: tuple = ()
+    canal: object = None
+    chaves: tuple = ()
 
     def escala_atual(self, velas, ativo):
         if avancos_mesmo_grafico(self.velas, velas) != 0:
@@ -51,14 +59,43 @@ class MarcacoesM1:
         if ativo:
             preco = (ativo[1]-dy)/escala
             self.regiao = selecionar_regiao(self.velas, tendencia, self.respeitadas,
-                                            self.linhas, (), self.x, preco, anterior=self.regiao)
+                                            self.linhas, self.rompidas, self.x, preco, anterior=self.regiao,
+                                            canal=self.canal, chaves=self.chaves)
         linhas = tuple(replace(l, contatos=tuple((x+dx,y(v)) for x,v in l.contatos),
                                ajuste=l.ajuste*escala) for l in self.linhas)
         zonas = [replace(z, inicio=z.inicio+dx, fim=z.fim+dx,
                          contatos=[x+dx for x in z.contatos], topo=y(z.topo), base=y(z.base))
                  for z in self.zonas]
-        regiao = replace(self.regiao, y=y(self.regiao.y)) if self.regiao else None
+        regiao = (replace(self.regiao, y=y(self.regiao.y), margem=self.regiao.margem*escala,
+                          distancia=self.regiao.distancia*escala) if self.regiao else None)
         return linhas, zonas, regiao
+
+
+def _percurso_rrc(distancias, saida, h, atual):
+    """Distâncias à borda no lado rompido, em ordem de fechamento."""
+    passo = .25*h
+    minimo = max(h, saida + passo)
+    pico = 0
+    recuo = None
+    retomou = False
+    for distancia in distancias:
+        if distancia < 0:
+            return False
+        if retomou:
+            continue
+        if distancia <= .5*h:
+            # Uma volta precoce não pode virar confirmação no futuro.
+            return False
+        pico = max(pico, distancia)
+        if pico < minimo:
+            continue
+        if recuo is None:
+            if pico - distancia >= passo:
+                recuo = distancia
+        else:
+            recuo = min(recuo, distancia)
+            retomou = distancia - recuo >= passo
+    return retomou and atual <= .5*h
 
 
 def _retorno(z, velas, h, preco):
@@ -88,39 +125,63 @@ def _retorno(z, velas, h, preco):
             or sum(r >= h for r in origem.reacoes) < 2):
         return False
     distancias = [afastamento(c.fechamento) for c in depois]
-    if min(distancias) < 0:
-        return False
-    pico = max(distancias)
-    return (pico >= max(h, afastamento(saida.fechamento)+.25*h)
-            and afastamento(preco) <= pico-.25*h)
+    return (_percurso_rrc(distancias, afastamento(saida.fechamento), h, afastamento(preco))
+            and confirmada_por_corpos(z, antes))
 
 
-def selecionar_regiao(velas, tendencia, horizontais, linhas, rompidas, x, preco, *, anterior=None):
+def selecionar_regiao(velas, tendencia, horizontais, linhas, rompidas, x, preco, *,
+                      anterior=None, canal=None, chaves=None):
     if tendencia not in ("ALTA", "BAIXA", "LATERAL") or len(velas) < 30:
         return None
     velas = velas[-60:]
     h = median(c.caixa[3] for c in velas[-30:])
     # Uma passagem intravela não desfaz o nível que já estava em observação.
-    if anterior:
+    if anterior and anterior.tipo != "RRC":
         piso = anterior.tipo in ("SUPORTE", "LTA")
         if (piso and preco >= anterior.y) or (not piso and preco <= anterior.y):
             return replace(anterior, distancia=abs(preco-anterior.y))
     candidatas = []
+    if chaves is None:
+        chaves = referencias(velas[:-1])
+    passo = max(1, median(centro(b)-centro(a) for a,b in zip(velas, velas[1:])))
+
+    def incluir(tipo, y, distancia, contatos, reacoes=(), margem=0, piso_rrc=False):
+        apoios = []
+        if any(abs(n-y) <= .2*h for n in chaves):
+            apoios.append("Candle-chave")
+        if canal and abs(canal.meio(x)-y) <= .2*h:
+            apoios.append("50% do canal")
+        for linha in linhas:
+            if linha.contatos != contatos and abs(linha.y(x)-y) <= .2*h:
+                apoios.append(linha.tipo)
+        diagonal = tipo in ("LTA", "LTB")
+        if diagonal and any(not z.rompida and not z.pendente and len(z.contatos) >= 3
+                            and abs((z.topo+z.base)/2-y) <= .2*h for z in horizontais):
+            apoios.append("Horizontal")
+        xs = [p[0] for p in contatos] if diagonal else contatos
+        espacados = len(xs) >= 3 and (xs[-1]-xs[0]) >= 5*passo*(len(xs)-1)
+        favor = tendencia == ("ALTA" if tipo in ("SUPORTE","LTA") or piso_rrc else "BAIXA")
+        pontos = (len(xs) >= 4) + espacados + (sum(r >= h for r in reacoes) >= 2) + favor
+        pontos += len(set(apoios))
+        forca = "FORTE" if pontos >= 3 else "MÉDIA" if pontos >= 1 else "FRACA"
+        candidatas.append(Regiao(tipo, y, distancia, forca, tuple(dict.fromkeys(apoios)),
+                                 margem, piso_rrc))
     # A proximidade é medida até a borda mais próxima, não até o centro.
     for z in rompidas:
         distancia = max(0, z.topo-preco, preco-z.base)
         if distancia <= h and _retorno(z, velas, h, preco):
-            candidatas.append(Regiao("RRC", (z.topo+z.base)/2, distancia))
+            incluir("RRC", (z.topo+z.base)/2, distancia, z.contatos, z.reacoes,
+                    (z.base-z.topo)/2, z.resistencia)
     for z in horizontais:
         if z.rompida or z.pendente or len(z.contatos) < 3:
             continue
         distancia = max(0, z.topo-preco, preco-z.base)
         if distancia <= h:
             tipo = "RESISTÊNCIA" if z.resistencia else "SUPORTE"
-            candidatas.append(Regiao(tipo, (z.topo+z.base)/2, distancia))
+            incluir(tipo, (z.topo+z.base)/2, distancia, z.contatos, z.reacoes, (z.base-z.topo)/2)
     for linha in linhas:
         y = linha.y(x)
         distancia = abs(y-preco)
         if len(linha.contatos) >= 3 and distancia <= h:
-            candidatas.append(Regiao(linha.tipo, y, abs(distancia)))
-    return min(candidatas, key=lambda r: r.distancia, default=None)
+            incluir(linha.tipo, y, distancia, linha.contatos)
+    return min(candidatas, key=lambda r: (-len(r.confluencias), r.distancia), default=None)

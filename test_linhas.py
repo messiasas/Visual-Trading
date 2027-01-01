@@ -23,6 +23,12 @@ def serie(baixa=False, contatos=(5, 14, 23)):
 
 
 class TestLinhas(unittest.TestCase):
+    def test_dois_intermediarios_nas_diagonais(self):
+        for baixa in (True, False):
+            linhas = identificar_linhas(serie(baixa, (12, 15, 18)))
+            self.assertEqual([l.tipo for l in linhas], ["LTB" if baixa else "LTA"])
+            self.assertFalse(identificar_linhas(serie(baixa, (12, 14, 18))))
+
     def test_painel_aguarda_fechamento_da_diagonal(self):
         from interface import Painel
         for baixa in (True, False):

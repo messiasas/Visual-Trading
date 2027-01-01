@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 from statistics import median
 
+from analysis.support_resistance import toque_espacado
+
 
 @dataclass(frozen=True)
 class Linha:
@@ -45,7 +47,7 @@ def _candidatas(velas, lado, altura):
                 j = indices[-1]
                 pavio = velas[i].pavio_inferior if lado == 1 else velas[i].pavio_superior
                 perto = dist[i]+ajuste <= margem + min(pavio, margem/2)
-                if (i-j >= 3 and perto and bordas[i] < bordas[j]
+                if (toque_espacado(i, j) and perto and bordas[i] < bordas[j]
                         and max(dist[j:i]) >= .55 * altura):
                     indices.append(i)
             # Não unir oscilações distantes sem novos testes da linha.

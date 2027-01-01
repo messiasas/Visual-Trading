@@ -1,5 +1,15 @@
 # Coleta de gráficos
 
+## Testes de Entrada e treino local
+
+Ao usar Só entradas, o mesmo botão passa a exibir Voltar. Antes de iniciar a sessão, clique em Voltar ou pressione Esc para recuperar a aba e os filtros anteriores. Limpar filtros descarta as seleções.
+
+Testes reúne Contexto, Candle, Região e fluxo e Entrada. Só entradas limpa os filtros e marca COMPRA e VENDA. Use Iniciar nova sessão com intervalo zero para registrar uma vez por ocorrência. Para estudar bloqueios, selecione AGUARDAR e um padrão. O limite continua em 30 prints por sessão.
+
+Os novos PNGs incluem as medidas e o estado do painel. Na avaliação, revise também Candle. Treinar IA recalcula sugestões por categoria a partir das classes salvas, sem usar justificativas como pesos ou enviar ordens. São necessários 20 vetores distintos por categoria e pelo menos duas classes com três exemplos cada. Prints antigos sem medidas permanecem disponíveis para revisão manual.
+
+Primeiro treino de Gráfico com 99 exemplos. Comparação exploratória com os cinco vizinhos mais próximos, retirando o próprio exemplo e sequências com 16 cores consecutivas em comum. Coincidiram 53 de 99 notas, sendo 32 de 51 RUIM, 19 de 41 MÉDIO e 2 de 7 BOM. A base também orientou os ajustes, portanto falta validação independente. Coletar mais gráficos BOM e revisar novas amostras de Tendência, Região e Candle. A IA é apenas consultiva.
+
 ## Origem da captura
 
 Na tela inicial, escolha um monitor ou **Escolher janela**. A lista identifica janelas do executável IQ Option.exe pelo número da janela no Windows. **Localizar** traz a instância para a frente. **Analisar** restaura a janela se preciso. Use **Outra janela** no primeiro painel para adicionar uma segunda instância. Cada painel acompanha a aba exibida naquela janela e tem memória, prévia e configuração de TESTES próprias. Os prints de janela mostram seu identificador no rodapé.
@@ -8,11 +18,23 @@ Janelas podem ficar sobrepostas. Manter as plataformas restauradas. Quando minim
 
 ## TESTES para revisão visual
 
+**Esclarecimentos do usuário sobre o primeiro lote.** Campos omitidos em avaliações parciais significam concordância com o painel. Isso inclui quatro notas de Gráfico e uma de Tendência. O motivo “Direção antiga mantida demais” foi usado para indicar muitos toques respeitando a linha, uma avaliação positiva da região. Pendentes a adequação da galeria e a revisão desses registros conforme a interpretação confirmada.
+
+**Primeiro lote avaliado pelo usuário (41 prints).** Coincidência de classes em 37/37 avaliações de Gráfico, 37/40 de Tendência e 39/41 de Região. Quatro prints ficaram sem nota de Gráfico e um deles também sem Tendência. TRANSIÇÃO em d5a2fb, b6e302 e 78de49. Região corrigida de LTB para SUPORTE em b6e302 e de SUPORTE para RESISTÊNCIA em 7ace8b. O usuário pediu maior espaçamento nos contatos horizontais e elogiou confluências em ba5d0f, efe3b5 e 7dfcd0. Confirmar contagem de velas intermediárias, aplicação às diagonais e interpretação das justificativas. Coincidência de classe pode incluir ressalvas sobre a força da região.
+
+Em **Treinamento → Prints de testes**, maximize pela barra do Windows ou use **Tela cheia (F11)**. Esc sai da tela cheia. O print mantém a proporção e a marcação acompanha o redimensionamento.
+
+**Treinamento → Prints de testes** percorre as sessões de prints_testes da mais recente à mais antiga. O usuário pediu avaliações independentes para Gráfico, Tendência e Região. Escolha a classe de um ou mais campos, abra Motivos e acrescente observações opcionais. Salvar sem selecionar nenhuma classe confirma as leituras disponíveis do painel, inclusive SEM REGIÃO quando o rodapé mostra região ausente. Motivos e notas são preservados. Sem leitura reconhecida, escolha manualmente. Se escolher ao menos uma classe, os demais campos não avaliados ficam fora da comparação. Próximo pula sem confirmar. SEM REGIÃO é uma avaliação explícita. Para indicar uma região, selecione o tipo e clique no nível. O botão direito limpa o ponto. Salvar e avançar registra o exemplo. Anterior permite revisar e corrigir.
+
+A cópia do PNG completo e dados.json ficam em treinamento/avaliacoes por conteúdo, separados dos recortes de Meus gráficos. A cópia pode incluir informações pessoais. O ponto usa pixels da imagem original a partir do canto superior esquerdo. A leitura automática exige correspondência exata do rodapé padrão. Em caso de formato desconhecido a avaliação continua disponível sem comparação. Manter os originais em prints_testes para navegar. Resumo compara classes salvas e mostra até três motivos frequentes por campo nas divergências. A posição indicada não entra na contagem. Os motivos são hipóteses para investigar com o usuário, sem ajuste automático da estratégia.
+
+Verificação em 41 PNG de quatro sessões recuperou 38 MÉDIO e 3 BOM do painel. Amostra filtrada, sem estimativa de acurácia. 142 testes automatizados passaram. Falta validar o fluxo com avaliações reais do usuário.
+
 Marcar uma ou mais opções e escolher **Iniciar nova sessão**. Todas as colunas selecionadas devem coincidir simultaneamente. Dentro da mesma coluna, qualquer opção marcada serve. Colunas vazias são ignoradas.
 
 **Intervalo entre prints** em minutos e segundos. A primeira combinação válida gera captura imediata. Após salvar, o intervalo impede novas capturas mesmo se os filtros deixarem de coincidir e voltarem. Quando o prazo acaba, a primeira leitura válida gera outro print e inicia novo intervalo. Zero ou vazio registra uma vez por ocorrência. Parar o monitor preserva o prazo, o total e os filtros. Uma nova sessão começa sem espera.
 
-Cada PNG inclui o monitor com marcações, data, hora, classificações e filtros ativos. Limite global de 30 PNG por sessão. **Abrir prints** abre a pasta local `prints_testes`, separada do treinamento e ignorada pelo Git. Outros conteúdos visíveis no monitor podem aparecer. **Desativar** interrompe as capturas sem parar a análise. RRC continua pausado.
+Cada PNG inclui o monitor com marcações, data, hora, classificações e filtros ativos. Limite global de 30 PNG por sessão. **Abrir prints** abre a pasta local `prints_testes`, separada do treinamento e ignorada pelo Git. Outros conteúdos visíveis no monitor podem aparecer. **Desativar** interrompe as capturas sem parar a análise. **Região → RRC** permite capturar e avaliar o reteste candidato após afastamento e oscilação. Para conferir casos descartados, usar um filtro mais amplo, como Gráfico BOM ou MÉDIO.
 
 ## Diagnóstico com 98 exemplos
 

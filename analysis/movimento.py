@@ -154,6 +154,59 @@ def _progresso(velas, h):
     return delta/h, abs(delta)/max(1, caminho)
 
 
+def fluxo_chegada(velas, tipo, nivel, forca):
+    """Interpretação visual da aula 1.3, com o nível na escala das velas fechadas."""
+    if tipo not in ("SUPORTE", "RESISTÊNCIA") or len(velas) < 6:
+        return None
+    # Normalizar para que um avanço em direção à faixa seja sempre positivo.
+    sentido = 1 if tipo == "SUPORTE" else -1
+    trecho = velas[-7:]
+    inicio, fim = trecho[-6].fechamento, trecho[-1].fechamento
+    if sentido*(fim-inicio) <= 0 or abs(fim-nivel) >= abs(inicio-nivel):
+        return None
+    h = median(c.caixa[3] for c in velas[-30:])
+    passos = [sentido*(b.fechamento-a.fechamento) for a,b in zip(trecho, trecho[1:])]
+    corpos = [sentido*(c.fechamento-c.abertura) for c in trecho]
+    if passos[-1] < -.25*h or corpos[-1] < -.25*h:
+        return None
+
+    # Um disparo isolado após passos pequenos pode esgotar a perna.
+    tipico = median(abs(v) for v in corpos[:-1])
+    if (tipico <= .6*h and corpos[-1] >= max(1.4*h, 2.5*tipico)
+            and passos[-1] >= h and abs(fim-nivel) <= h
+            and sum(passos[:-1]) > 0 and max(corpos[:-1]) < .9*h):
+        return "Exaustão"
+
+    if (min(passos[-4:]) > 0 and min(corpos[-4:]) > 0
+            and corpos[-1] >= .7*h and corpos[-1] >= 1.6*corpos[-4]
+            and all(a < b for a,b in zip(corpos[-4:-1], corpos[-3:]))):
+        return "Fluxo aumentando"
+
+    if (len(trecho) == 7 and min(corpos) >= .45*h and min(passos) > 0
+            and max(corpos) <= 2*min(corpos) and forca == "Forte"):
+        return "Muito fluxo"
+
+    # Impulso, uma ou duas velas de correção e fechamento além do extremo anterior.
+    for i in range(2, len(passos)-1):
+        if passos[i] > -.15*h or sum(passos[i-2:i]) < .6*h:
+            continue
+        extremo = (max(c.minima for c in trecho[i-1:i+1]) if sentido == 1
+                   else min(c.maxima for c in trecho[i-1:i+1]))
+        if (sentido*(fim-extremo) > 0 and passos[-1] >= .25*h
+                and corpos[-1] >= .4*h and sum(passos) >= h):
+            return "Ganhando força"
+
+    sombras = [c.proporcao_pavio_inferior if sentido == 1 else c.proporcao_pavio_superior
+               for c in trecho[-3:]]
+    if (abs(corpos[-3]) > abs(corpos[-2]) > abs(corpos[-1])
+            and sombras[0] < sombras[1] < sombras[2] and sombras[2] >= .35):
+        return "Pouco fluxo"
+    if (forca in ("Fraco", "Desacelerando") or
+            (min(passos) < 0 and mean(c.proporcao_corpo for c in trecho) < .45)):
+        return "Pouco fluxo"
+    return "Forte" if forca == "Forte" else None
+
+
 def forca_movimento(velas, h):
     """Compara progressão e proporção dos corpos em dois blocos consecutivos."""
     def impulso(bloco):

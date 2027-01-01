@@ -1,5 +1,13 @@
 # Pauta de discussão do Visual Trading
 
+**[Módulo 7 · aula 2](04-candles.md).** Comparar os martelos de 06:05 e 06:27 considerando cor, perda de força e posição do corpo. Em 18:25–19:55, rever o engolfo e o doji anterior que limitou o avanço. Acompanhar se o professor diferencia a cor da última vela da cor predominante da perna.
+
+**[Módulo 7 · aulas 1 e 1.1](04-candles.md).** Verificar nas próximas demonstrações o que completa o preenchimento do pavio, a cor do enforcado comentada em 09:09 da aula 1.1 e quando o professor considera a reação confirmada. Comparar o martelo de alta da aula com o formato usado pelo candidato CALL da simulação.
+
+**[Referências de candles](04-candles.md).** Acompanhar no curso a distinção entre formato e contexto, especialmente martelo e enforcado, a contenção de corpos ou sombras no harami e o instante em que cada sequência fica completa. Ver guia Hunter, pp. 4–7 e 16–21, e Bíblia, pp. 40–41, 111, 116, 137–138 e 156.
+
+**[Módulo 6 · aulas 1.1 a 2](03-movimento-dos-precos.md).** O usuário confirmou o foco na tendência terciária em M1 e descartou acrescentar zonas H4 ao app. Para a revisão futura, distinguir retorno imediato de reteste após afastamento (1.2), impulso sustentado de disparo final (1.3) e a leitura de exaustão da operação contra a alta mostrada no CAD/JPY (2). Manter o veto a sinais contra a tendência M1.
+
 **Decisão do usuário para candles irregulares.** Quando os candles são muito irregulares, mas há um suporte, resistência, LTA ou LTB de excelente qualidade, a nota é MÉDIO. A avaliação prossegue para tendência, região e sinal. A entrada nesse cenário exige um candle-chave na própria região. RUIM continua bloqueado. Para discussão futura, definir como medir a clareza e o respeito à região que justificam essa nota.
 
 **Decisão do usuário.** Manter o comportamento atual enquanto a metodologia está em definição. Os exemplos das aulas servem para debater alternativas. As perguntas abaixo continuam abertas, inclusive quando notas anteriores descrevem propostas de implementação.

@@ -179,7 +179,7 @@ def selecionar_zonas(candidatas, fechados, referencia, *, respeitadas=None):
 
 
 def _limites_corpos(fechados):
-    """Piso ou teto observado em três corpos separados por uma vela ou mais."""
+    """Piso ou teto com três contatos e pelo menos duas velas entre eles."""
     margem = max(1, round(.05 * median(c.caixa[3] for c in fechados[-30:])))
     for resistencia in (False, True):
         lado = -1 if resistencia else 1
@@ -190,7 +190,7 @@ def _limites_corpos(fechados):
             for i, y in enumerate(bordas):
                 if lado*(y-nivel) > margem:
                     indices.clear()
-                elif abs(y-nivel) <= margem and (not indices or i-indices[-1] >= 2):
+                elif abs(y-nivel) <= margem and (not indices or toque_espacado(i, indices[-1])):
                     indices.append(i)
             if len(indices) < MIN_CONFIRMACOES:
                 continue
@@ -204,6 +204,13 @@ def _limites_corpos(fechados):
             fim = fechados[-1].caixa[0] + fechados[-1].caixa[2] - 1
             yield Zona(resistencia, contatos[0], fim, nivel-margem, nivel+margem,
                        contatos, reacoes)
+
+
+def confirmada_por_corpos(zona, anteriores):
+    """Confere a origem de uma faixa rompida usando só velas anteriores à quebra."""
+    return any(f.resistencia == zona.resistencia
+               and f.topo <= zona.base and f.base >= zona.topo
+               for f in _limites_corpos(anteriores))
 
 
 def zonas(fechados, *, reservados=1, referencia=None, rompidas=None, respeitadas=None,
@@ -357,7 +364,8 @@ class AberturaM1:
                 self._registrar_fechamento(fechados, escala)
             self.pendente = None
 
-    def atualizar(self, ativo, fechados, agora, horario=None, *, escala=None, avaliar_sinal=True):
+    def atualizar(self, ativo, fechados, agora, horario=None, *, escala=None, avaliar_sinal=True,
+                  leitura=None):
         self.bloqueio = None
         if not ativo:
             return False
@@ -405,7 +413,10 @@ class AberturaM1:
         if not avaliar_sinal:
             return False
         ref = (minuto - timedelta(minutes=1), centro(fechados[-1]))
-        candidato = "CALL" if sinal_call(fechados, ref) else "PUT" if sinal_put(fechados, ref) else None
+        if leitura is not None:
+            candidato = leitura.candidato
+        else:
+            candidato = "CALL" if sinal_call(fechados, ref) else "PUT" if sinal_put(fechados, ref) else None
         if candidato:
             contexto = tendencia_m1(fechados, identificar_pivos(fechados))
             if candidato == {"alta": "CALL", "baixa": "PUT"}.get(contexto):

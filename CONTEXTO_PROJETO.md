@@ -2,6 +2,41 @@
 
 ## Ponto de retomada
 
+**Testes · retorno de Só entradas.** Antes de iniciar a sessão, Voltar ou Esc recupera a aba e as seleções anteriores. Conferido com teste de interface usando BOM e Martelo em abas diferentes. Passaram 165 testes automatizados. Próxima conferência manual com o atalho Esc na janela de Testes.
+
+**Painel lateral por etapas.** Quadros separados e numerados com rolagem. A ausência de região interrompe Candle fechado e Entrada, inclusive nos filtros, sugestões da IA e marcações. Sem padrão, Entrada fica oculta. [Critérios](docs/aulas/04-candles.md). Passaram 164 testes automatizados. Conferida a rolagem em prévia simulada de 960 × 400. Próxima validação ao vivo em simulação com região aparecendo e desaparecendo durante o M1. Sem reprodução de gravação nesta etapa.
+
+**Módulo 7 · oito ajustes autorizados em simulação.** [Candle fechado e Entrada](docs/aulas/04-candles.md) integrados à virada M1, com veto por tendência. [Testes e IA local](docs/aulas/coleta.md) com novas opções e avaliação de Candle. Passaram 163 testes, incluindo sequências sintéticas espelhadas para COMPRA e VENDA. Prévia e atalho Só entradas conferidos com dados simulados. Sem reprodução de gravação ou validação ao vivo nesta etapa. IA consultiva de Gráfico com 99 exemplos, demais categorias aguardam avaliações com medidas. Próximo teste em simulação ao vivo com Só entradas, depois comparar padrões em AGUARDAR e a posição da legenda na virada. A revisão integral do módulo aguarda o fim dos envios.
+
+**Módulo 7 · aula 2 registrada, cinco aulas recebidas.** Aviso sobre cor realizado. Em 04:23–06:33, o professor espera diante do martelo vermelho na queda e considera compra com martelo verde após perda de força. Comparar posição dos corpos em 06:05 e 06:27. Ver [notas](docs/aulas/04-candles.md). Acompanhar se há outras condições para a mesma cor nos próximos exemplos. Aguardar o fim dos envios para revisão.
+
+**Módulo 7 · quatro aulas registradas.** [Aulas 1.2 e 1.3](docs/aulas/04-candles.md) sobre pavios, volatilidade, força, impulsão e exaustão. Em 1.3, 05:00–05:20, o professor descreve venda em exaustão no suporte. Segue pendente o aviso sobre comparação explícita das cores. Aguardar próximas aulas.
+
+
+**Módulo 7 · aulas 1 e 1.1 registradas.** [Notas de candles](docs/aulas/04-candles.md) com tempos, leitura barra a barra, preenchimento de região, seis padrões destacados e comparação com os PDFs e a simulação. Nas próximas aulas observar cor, pavio e instante de confirmação. A revisão conjunta aguarda o fim dos envios.
+
+**Referências para o curso de candles.** Três PDFs indexados em [notas de candles](docs/aulas/04-candles.md), com os 16 padrões Hunter e comparações com a Bíblia dos Candles. Aguardar as aulas para confrontar exemplos e definições, especialmente harami, nomenclatura dos martelos e momento de confirmação. Preservar o foco na tendência terciária M1 e aguardar o fim dos envios para a revisão integral.
+
+**Fluxo de chegada · aula 1.3.** Cinco padrões no painel junto a SUPORTE e RESISTÊNCIA e registro no rodapé dos novos prints quando há leitura. Regras experimentais em [movimento dos preços](docs/aulas/03-movimento-dos-precos.md). 154 testes automatizados passaram. Próxima validação em simulação ao vivo com uma expansão isolada e uma sequência sustentada, nos dois sentidos. Aguardar validação do usuário.
+
+**RRC horizontal · aula 1.2.** Reativado como candidato visual em Região, Testes e avaliações. Exige afastamento, recuo, retomada e retorno ao nível. Parâmetros experimentais em docs/aulas/03-movimento-dos-precos.md. 151 testes passaram. Rodapés de 42/42 prints legíveis. Falta validar em simulação ao vivo uma volta imediata e um retorno após oscilação nos dois sentidos. Aguardar validação antes de implementar outras sugestões.
+
+**Módulo 6 · aulas 1.2, 1.3 e 2 registradas.** Cinco vídeos recebidos. O usuário considera boa a leitura atual da tendência terciária em M1 e descartou incluir zonas de impacto H4 no app. [Notas](docs/aulas/03-movimento-dos-precos.md) sobre retorno após afastamento, cinco formas de chegada e exaustão versus absorção no CAD/JPY. Seguir com as próximas aulas e aguardar a indicação de fim dos envios para a revisão conjunta.
+
+**Módulo 6 · movimento dos preços.** Aulas 1.1 e 1.1.2 registradas em [movimento dos preços](docs/aulas/03-movimento-dos-precos.md). EUR/USD, fases e RRC, zona de H4 observada em M1 no USD/JPY. Nas próximas aulas, registrar exemplos, tempos, ressalvas e relações com as anteriores. A revisão conjunta aguarda o usuário indicar o fim dos envios.
+
+**Região enfraquecida.** Opção A aplicada ao painel para venda forte chegando ao suporte e compra forte chegando à resistência. 149 testes automatizados passaram. Validar em simulação ao vivo os dois sentidos e a volta ao aviso comum após desaceleração. A validação do espaçamento também segue pendente.
+
+**Região · mínimo de duas velas intermediárias.** Aplicado às horizontais por corpos do painel e unificado com o critério já usado em LTA/LTB. 148 testes automatizados passaram. Validar ao vivo três contatos com um e dois candles entre eles. Aguardar validação desta etapa. Respostas do usuário registradas em coleta e tendências. Próximas pendências incluem confirmação dos campos omitidos e correção do sentido do motivo de muitos toques.
+
+**Primeira revisão dos 41 prints avaliados.** Há 37 avaliações completas e quatro parciais. As três correções de Tendência foram para TRANSIÇÃO. Aguardando esclarecer espaçamento, rompimentos, motivos e campos omitidos antes de alterar critérios. Ver docs/aulas/coleta.md.
+
+**Galeria de avaliações.** Maximização do Windows liberada e tela cheia com F11 ou botão. Esc restaura. 146 testes passaram, incluindo preservação da avaliação e do ponto. Validar visualmente com um print real ao maximizar e restaurar.
+
+**Confirmação em Prints de testes.** Salvar sem escolher classes confirma o painel. Seleção parcial mantém os demais campos sem avaliação. 145 testes automatizados passaram. Validar com um print em branco e conferir as classes ao voltar. Sem ajuste automático da estratégia.
+
+**Treinamento · Prints de testes.** Galeria com avaliações independentes de Gráfico, Tendência e Região, motivos, observações, ponto opcional e resumo. Leitura do painel recuperada em 41/41 PNG de quatro sessões. 142 testes passaram. Próximo passo é o usuário avaliar alguns exemplos, reabrir e validar os motivos e o resumo antes de ajustar critérios. Sem alteração da estratégia. Ver docs/aulas/coleta.md.
+
 **Janelas independentes da IQ Option.** Escolher janela → Analisar → Outra janela. Captura por identificador do Windows com windows-capture 2.0.1, mantendo a alternativa MSS por monitor. Teste ao vivo curto em duas janelas identificou 56 e 78 candles e marcador M1 em ambas. 140 testes passaram. Validar desempenho prolongado, virada M1 e testes simultâneos. Ver docs/aulas/coleta.md.
 
 **TESTES · intervalo entre prints.** Substitui a espera inicial. Primeiro print imediato ao coincidir os filtros, próximo liberado pelo intervalo após a captura. Zero mantém um por ocorrência. 137 testes passaram com relógio simulado. Validar o contador em uso ao vivo. Ver docs/aulas/coleta.md.

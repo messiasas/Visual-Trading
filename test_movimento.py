@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from analysis.movimento import analisar_estrutura, classificar_tendencia, forca_movimento
+from analysis.movimento import analisar_estrutura, classificar_tendencia, forca_movimento, fluxo_chegada
 from analysis.grafico import classificar_grafico, _qualidade_regioes
 from models.candle import Candle
 
@@ -13,6 +13,45 @@ def ondas(passo=0, estreita=False):
         y = 300-passo*i+round(fase*(14-i*.18 if estreita else 10))
         velas.append(Candle((16*i, y-3, 12, 16), y, 10, True))
     return velas
+
+
+def chegada(passos, sentido=1, escala=1):
+    velas = []
+    y = 500*escala
+    for i, passo in enumerate([2]*23 + passos):
+        fim = y + sentido*passo*escala
+        h = max(20, abs(passo)+4)*escala
+        velas.append(Candle((i*15, min(y,fim)-escala, 10, h), fim,
+                            abs(fim-y)+1, fim < y))
+        y = fim
+    return velas
+
+
+class TestFluxo(unittest.TestCase):
+    def test_cinco_chegadas_em_ambos_os_sentidos(self):
+        for nome, passos in (
+            ("Pouco fluxo", [4,5,-3,2,4,3,2]),
+            ("Exaustão", [4,5,6,4,5,4,36]),
+            ("Ganhando força", [8,12,13,-9,-4,12,16]),
+            ("Fluxo aumentando", [3,4,5,6,9,13,18]),
+            ("Muito fluxo", [15,14,16,14,15,15,14]),
+        ):
+            for tipo, sentido in (("SUPORTE",1), ("RESISTÊNCIA",-1)):
+                for escala in (1,2):
+                    with self.subTest(nome=nome, tipo=tipo, escala=escala):
+                        b = chegada(passos, sentido, escala)
+                        forca = analisar_estrutura(b).forca
+                        nivel = b[-1].fechamento
+                        self.assertEqual(fluxo_chegada(b,tipo,nivel,forca), nome)
+                        self.assertIsNone(fluxo_chegada(b,tipo,b[-7].fechamento,forca))
+
+    def test_limites_de_chegada(self):
+        b = chegada([15]*7)
+        for tipo in ("RESISTÊNCIA", "LTA", "LTB", "RRC"):
+            self.assertIsNone(fluxo_chegada(b,tipo,b[-1].fechamento,"Forte"))
+        self.assertIsNone(fluxo_chegada(b[-5:],"SUPORTE",b[-1].fechamento,"Forte"))
+        b = chegada([15]*6 + [-12])
+        self.assertIsNone(fluxo_chegada(b,"SUPORTE",b[-1].fechamento,"Forte"))
 
 
 class TestMovimento(unittest.TestCase):

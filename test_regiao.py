@@ -65,15 +65,20 @@ class TestRegiao(unittest.TestCase):
         return [z for z in zonas(b, por_corpos=True)
                 if z.resistencia == resistencia and z.topo <= 100 <= z.base]
 
-    def test_abertura_fechamento_e_um_intermediario(self):
+    def test_abertura_fechamento_e_dois_intermediarios(self):
         for resistencia in (True, False):
-            faixas = self.limites({25:99,27:100,29:101}, resistencia)
+            faixas = self.limites({21:99,24:100,27:101}, resistencia)
             self.assertEqual(len(faixas), 1)
-            self.assertEqual(faixas[0].contatos, [406,438,470])
+            self.assertEqual(faixas[0].contatos, [342,390,438])
+
+    def test_um_intermediario_nao_confirma_horizontal(self):
+        for resistencia in (True, False):
+            self.assertFalse(self.limites({25:99,27:100,29:101}, resistencia))
+            self.assertFalse(self.limites({21:100,24:100,26:100}, resistencia))
 
     def test_pavios_adjacentes_e_quebra(self):
         for pontos in ({}, {25:100,27:100}, {25:100,26:100,27:100},
-                       {21:100,23:100,25:100,27:105}):
+                       {19:100,22:100,25:100,27:105}):
             for resistencia in (True, False):
                 self.assertFalse(self.limites(pontos, resistencia))
 
@@ -95,10 +100,29 @@ class TestRegiao(unittest.TestCase):
 
     def test_rrc_ambos_sentidos(self):
         b = serie()
+        b.append(Candle((528,61,12,20),65,12,True))
         self.assertEqual(leitura(b,98).tipo, "RRC")
         espelho = [Candle((x,301-y-h,w,h),300-c.fechamento,c.altura_corpo,False)
                    for c in b for x,y,w,h in [c.caixa]]
         self.assertEqual(leitura(espelho,202,"BAIXA").tipo, "RRC")
+
+    def test_rrc_exige_oscilacao_fora_da_faixa(self):
+        b = serie()
+        for trecho in (b[:32], b):
+            self.assertIsNone(leitura(trecho,98))
+        b.append(Candle((528,61,12,20),65,12,True))
+        self.assertIsNone(leitura(b,85))
+        b[32] = Candle((512,89,12,20),93,12,True)
+        self.assertIsNone(leitura(b,98))
+
+    def test_rrc_reteste_durante_m1_e_reescala(self):
+        b = serie() + [Candle((528,61,12,20),65,12,True)]
+        rompidas = []
+        zonas(b, rompidas=rompidas)
+        memoria = MarcacoesM1(b,550,(),[],[],rompidas=tuple(rompidas))
+        for preco, esperado in ((65,None),(98,"RRC"),(65,None),(105,None)):
+            regiao = memoria.projetar((2,2,10),(552,2*preco+10,12),"ALTA")[2]
+            self.assertEqual(getattr(regiao,"tipo",None), esperado)
 
     def test_sem_continuacao_ou_sem_retorno(self):
         b = serie()
@@ -109,11 +133,14 @@ class TestRegiao(unittest.TestCase):
 
     def test_segundo_corte_invalida(self):
         b = serie()
-        b.append(Candle((528,80,12,40),115,31,False))
+        b.append(Candle((528,61,12,20),65,12,True))
+        self.assertEqual(leitura(b,98).tipo, "RRC")
+        b.append(Candle((544,80,12,40),115,31,False))
         self.assertIsNone(leitura(b,98))
 
     def test_regiao_fraca(self):
         b = serie()
+        b.append(Candle((528,61,12,20),65,12,True))
         for i in range(30):
             if i%5:
                 b[i] = Candle((16*i,106,12,20),110,12,True)

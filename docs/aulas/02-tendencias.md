@@ -214,3 +214,11 @@ Com a mesma exclusão da última detecção, os primeiros quatro recortes passar
 **Teste experimental de LTA no recorte de máxima 1,045975.** Com a diagonal azul mascarada, os contatos pelas bases ficaram em x aproximado 123, 303, 417 e 679. A faixa passou a considerar o desvio até o último fechamento, com tolerância adicional de até meia margem para contato por pavio. A contração dos corpos em blocos de cinco permite MÉDIO com quatro reações, mantendo os vetos de mudança brusca. Resultado igual com a linha original. O detector de pivôs M1 continuou indefinido. Validar ao vivo.
 
 **Recorte posterior de EUR/USD OTC · 1,045985.** Hipótese visual do app. Sem M1, reservar a última vela e exigir 27 dos últimos 30 espaçamentos dentro de 25% da mediana. Exibir nota e diagonais, mantendo sinais bloqueados. Sem diagonal ativa, buscar nos dez últimos fechamentos uma linha anteriormente confirmada que o corpo rompeu. Desenhar em cinza até o corte, sem crédito na nota. No print, quatro contatos em x aproximado 741, 937, 1035 e 1297, corte em x 1405. A nota passou de MÉDIO para RUIM. Validar ao vivo.
+
+## Decisões do usuário após avaliar 41 prints
+
+**Espaçamento aplicado ao painel.** Exigir pelo menos dois candles intermediários entre contatos contados em suporte, resistência, LTA e LTB. O usuário considera que maior espaçamento reduz a influência do ruído da volatilidade. As diagonais já atendiam ao mínimo. Para validar, comparar três toques nas velas 1, 3 e 5 com três nas velas 1, 4 e 7. Apenas a segunda sequência satisfaz o espaçamento.
+
+**Critérios para etapas posteriores.** O usuário prioriza confluência sobre uma região isolada mais próxima. Para TRANSIÇÃO considera em conjunto fechamento além da linha, novos topos e fundos e reteste. Algumas classificações ALTA após rompimento podem ter sido enganos. A combinação exata ainda requer exemplos.
+
+**Força de chegada · opção A do usuário.** Manter a região e mostrar “Região enfraquecida” em amarelo quando houver venda forte chegando ao suporte ou compra forte chegando à resistência. O aviso visual tem prioridade sobre “Cautela”. Como critério experimental, usar a classificação Forte do painel e comparar o primeiro e o último fechamento das seis últimas velas fechadas. O movimento precisa seguir na direção indicada e terminar mais perto do nível. Validar os dois sentidos em simulação ao vivo.

@@ -5,8 +5,11 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 from interface import Painel
+from analysis.entrada import Leitura
+from analysis.padroes import Padrao
 from analysis.grafico import classificar_grafico, _qualidade_regioes
 from models.candle import Candle
+from analysis.regiao import Regiao
 from vision.chart_tracker import orientar_zoom
 
 
@@ -118,6 +121,85 @@ class TestZoom(unittest.TestCase):
 
 
 class TestPainel(unittest.TestCase):
+    def test_voltar_de_so_entradas_restaura_aba_e_filtros(self):
+        from tkinter import ttk
+        raiz = tk.Tk()
+        raiz.withdraw()
+        self.addCleanup(raiz.destroy)
+        painel = Painel(raiz, Mock(monitores=[]))
+        painel.abrir_testes()
+        caixa = painel.config_testes
+        caixa.withdraw()
+        abas = next(w for w in caixa.winfo_children() if isinstance(w, ttk.Notebook))
+        botoes = {b["text"]: b for linha in caixa.winfo_children()
+                  for b in linha.winfo_children() if isinstance(b, tk.Button)}
+        filtros = {b["text"]: b for aba in abas.winfo_children()
+                   for coluna in aba.winfo_children() for b in coluna.winfo_children()
+                   if isinstance(b, tk.Checkbutton)}
+        def marcados():
+            return {k for k, b in filtros.items() if b.getboolean(b.getvar(b["variable"]))}
+
+        filtros["BOM"].invoke()
+        abas.select(1)
+        filtros["Martelo"].invoke()
+        atalho = botoes["Só entradas"]
+        atalho.invoke()
+        self.assertEqual(abas.index("current"), 3)
+        self.assertEqual(marcados(), {"COMPRA", "VENDA"})
+        self.assertEqual(atalho["text"], "Voltar")
+        atalho.invoke()
+        self.assertEqual(abas.index("current"), 1)
+        self.assertEqual(marcados(), {"BOM", "Martelo"})
+        self.assertEqual(atalho["text"], "Só entradas")
+        self.assertFalse(painel.testes.ativo)
+        atalho.invoke()
+        botoes["Limpar filtros"].invoke()
+        self.assertFalse(marcados())
+        self.assertEqual(atalho["text"], "Só entradas")
+
+    def test_exaustao_e_reacao_nao_enfraquecem_regiao(self):
+        from analysis.regiao import Regiao
+        from test_movimento import chegada
+        painel = Painel.__new__(Painel)
+        painel.estrutura = Mock(forca="Forte")
+        painel.transformacao_m1 = (0, 2, 30)
+        for tipo, tendencia, sentido in (("SUPORTE","BAIXA",1), ("RESISTÊNCIA","ALTA",-1)):
+            painel.tendencia = tendencia
+            for passos, esperado in (([5]*6+[36],"Exaustão"), ([15]*6+[-12],None)):
+                velas = chegada(passos, sentido)
+                painel.quadro_anterior = velas
+                painel.regiao = Regiao(tipo, 2*velas[-1].fechamento+30, 0)
+                self.assertEqual(painel.fluxo_atual(), esperado)
+                self.assertEqual(painel.texto_aviso_regiao(), "Cautela")
+
+    def test_chegada_forte_preserva_regiao(self):
+        from analysis.movimento import analisar_estrutura
+        from analysis.regiao import Regiao
+
+        for tipo, tendencia, passo in (("SUPORTE", "BAIXA", 10),
+                                       ("RESISTÊNCIA", "ALTA", -10)):
+            painel = Painel.__new__(Painel)
+            painel.tendencia = tendencia
+            painel.transformacao_m1 = (0, 2, 30)
+            velas = []
+            for i in range(30):
+                fim = 400 + (i-29)*passo
+                velas.append(Candle((i*12, min(fim, fim-passo)-2, 10, 15),
+                                    fim, 11, passo < 0))
+            painel.quadro_anterior = velas
+            painel.estrutura = analisar_estrutura(velas)
+            regiao = painel.regiao = Regiao(tipo, 830, 0)
+            self.assertEqual(painel.texto_aviso_regiao(), "Região enfraquecida")
+            self.assertIs(painel.regiao, regiao)
+            painel.regiao = Regiao(tipo, 830-100*(passo//10), 0)
+            self.assertEqual(painel.texto_aviso_regiao(), "Cautela")
+            painel.regiao = regiao
+            painel.estrutura = Mock(forca="Moderado")
+            self.assertEqual(painel.texto_aviso_regiao(), "Cautela")
+            painel.estrutura = analisar_estrutura(velas)
+            painel.regiao = Regiao("LTA", 830, 0)
+            self.assertEqual(painel.texto_aviso_regiao(), "")
+
     @patch("interface.marcar_monitor")
     @patch("interface.zonas")
     @patch("interface.identificar_pivos")
@@ -152,9 +234,10 @@ class TestPainel(unittest.TestCase):
             self.assertEqual(direcao.called, liberar)
             self.assertEqual(painel.nota_tendencia.cget("text"),
                              ("ALTA" if nota == "BOM" else "SEM DADOS") if liberar else "—")
-            self.assertEqual(zonas.called, liberar)
-            self.assertEqual(pivos.called, liberar)
-            self.assertEqual(painel.abertura.atualizar.call_args.kwargs["avaliar_sinal"], liberar)
+            self.assertEqual(zonas.called, nota == "BOM")
+            self.assertEqual(pivos.called, nota == "BOM")
+            self.assertFalse(painel.abertura.atualizar.call_args.kwargs["avaliar_sinal"])
+            self.assertIsNone(painel.leitura)
             if nota == "BOM":
                 for direcao_visual in ("ALTA", "BAIXA"):
                     painel.tendencia = direcao_visual
@@ -168,14 +251,60 @@ class TestPainel(unittest.TestCase):
                     ("BAIXA", "SUPORTE", True), ("BAIXA", None, False),
                 ):
                     painel.tendencia = tendencia
-                    painel.regiao = Mock(tipo=tipo, y=70) if tipo else None
+                    painel.regiao = Regiao(tipo, 70, 0) if tipo else None
                     painel.atualizar_previa()
                     self.assertEqual(painel.nota_regiao.cget("text"), tipo or "—")
                     self.assertEqual(bool(painel.aviso_regiao.winfo_manager()), cautela)
                     if cautela:
                         self.assertEqual(painel.aviso_regiao.cget("text"), "Cautela")
                         self.assertEqual(painel.aviso_regiao.cget("fg"), "#ffda52")
+                painel.regiao = Regiao("SUPORTE", 70, 0)
+                with patch.object(painel, "fluxo_atual", return_value="Fluxo aumentando"):
+                    painel.atualizar_previa()
+                    self.assertEqual(painel.fluxo_regiao.cget("text"), "Fluxo aumentando")
+                    self.assertEqual(painel.aviso_regiao.cget("text"), "Região enfraquecida")
+                    self.assertEqual(painel.fluxo_regiao.winfo_manager(), "pack")
+                painel.regiao = None
+                painel.atualizar_previa()
+                self.assertFalse(painel.fluxo_regiao.winfo_manager())
         painel.parar()
+
+    def test_quadros_e_filtros_param_na_etapa_ausente(self):
+        raiz = tk.Tk()
+        raiz.withdraw()
+        self.addCleanup(raiz.destroy)
+        painel = Painel(raiz, Mock(monitores=[], ultimo_frame=np.zeros((480,640,4), np.uint8)))
+        painel.area = None
+        painel.leituras = []
+        painel.ativo = (480, 90, 12)
+        painel.quadro_anterior = [Candle((16*i, 90, 12, 20), 92, 5, True) for i in range(30)]
+        painel.qualidade, painel.tendencia = "BOM", "ALTA"
+        painel.regiao = Regiao("SUPORTE", 100, 0)
+        painel.entrada = "COMPRA"
+        painel.leitura = Leitura(Padrao("Martelo", 1, "COMPRA"), painel.regiao)
+        painel.sugestoes = {"Candle": "Martelo"}
+        painel.abrir_previa()
+        painel.previa.withdraw()
+
+        def visiveis():
+            painel.atualizar_previa()
+            return [nome for nome, bloco in painel.quadros.items() if bloco.winfo_manager()]
+
+        etapas = ["Gráfico", "Tendência", "Região", "Candle fechado", "Entrada", "IA local"]
+        self.assertEqual(visiveis(), etapas)
+        self.assertEqual(painel.dados_painel()["Entrada"], "COMPRA")
+        painel.regiao = None
+        self.assertEqual(visiveis(), etapas[:3])
+        for chave in ("Candle", "Cor", "Qualidade", "Espaço", "Preenchimento", "Entrada"):
+            self.assertIsNone(painel.dados_painel()[chave])
+        painel.regiao = painel.leitura.regiao
+        painel.leitura = Leitura()
+        self.assertEqual(visiveis(), etapas[:4] + ["IA local"])
+        self.assertIsNone(painel.dados_painel()["Entrada"])
+        painel.tendencia = "INDEFINIDA"
+        self.assertEqual(visiveis(), etapas[:2])
+        painel.qualidade = "RUIM"
+        self.assertEqual(visiveis(), etapas[:1])
 
     @patch("interface.messagebox.showerror")
     @patch("interface.marcar_monitor")
@@ -190,7 +319,7 @@ class TestPainel(unittest.TestCase):
             painel.botoes[0].invoke()
             erro.assert_not_called()
             self.assertEqual([w.cget("text") for w in raiz.pack_slaves()
-                              if isinstance(w, tk.Button)], ["Ver marcações", "Treinamento", "TESTES", "Parar"])
+                              if isinstance(w, tk.Button)], ["Ver marcações", "Treinamento", "Testes", "Parar"])
             self.assertIn(painel.zoom, raiz.pack_slaves())
             self.assertIsNotNone(painel.agendamento)
             painel.botao_parar.invoke()

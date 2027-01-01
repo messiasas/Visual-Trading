@@ -5,6 +5,10 @@ import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox, filedialog
 import coleta
+import galeria_testes
+import ia_local
+from analysis.entrada import estudar
+from analysis.padroes import referencias, impulso, gap_medida
 from time import perf_counter
 
 import cv2 as cv
@@ -16,7 +20,7 @@ from analysis.pivos import identificar_pivos
 from analysis.grafico import classificar_grafico
 from analysis.linhas import rompimento_recente
 from analysis.regiao import MarcacoesM1, selecionar_regiao
-from analysis.movimento import (analisar_estrutura, classificar_tendencia,
+from analysis.movimento import (analisar_estrutura, classificar_tendencia, fluxo_chegada,
                                 avancos_mesmo_grafico, projetar_linha)
 from analysis.zones import AberturaM1, centro, reconstruir_m15, zonas, extremos_m15
 from vision.chart_tracker import RastreadorM1, analisar_monitor, orientar_zoom, sequencia_visual
@@ -68,6 +72,12 @@ class Painel:
         self.previa = None
         self.treino = None
         self.testes = testes.MonitorTestes()
+        self.ia = ia_local.Assistente()
+        self.leitura = None
+        self.entrada = None
+        self.medidas = None
+        self.sugestoes = {}
+        self.cache_ia = None
         self.config_testes = None
         self.m15 = None
         self.qualidade = None
@@ -115,7 +125,7 @@ class Painel:
                                       bg="#21354b", fg="white", relief="flat", cursor="hand2",
                                       **tamanho_botao)
         self.botao_treino.pack(pady=(0, 16))
-        self.botao_testes = tk.Button(janela, text="TESTES", command=self.abrir_testes,
+        self.botao_testes = tk.Button(janela, text="Testes", command=self.abrir_testes,
                                       bg="#21354b", fg="white", relief="flat", cursor="hand2",
                                       **tamanho_botao)
         self.botao_testes.pack(pady=(0, 16))
@@ -128,8 +138,8 @@ class Painel:
     def atualizar_testes(self):
         monitor = self.testes
         contador = f"{monitor.total}/{testes.LIMITE}"
-        self.botao_testes.configure(text=f"TESTES  {contador}" if monitor.ativo or monitor.total
-                                    else "TESTES", fg=VERDE if monitor.ativo else "white")
+        self.botao_testes.configure(text=f"Testes  {contador}" if monitor.ativo or monitor.total
+                                    else "Testes", fg=VERDE if monitor.ativo else "white")
         if self.config_testes is None:
             return
         estado = "Concluído" if monitor.total == testes.LIMITE else "Desativado"
@@ -141,6 +151,21 @@ class Painel:
                 s = monitor.restante
                 estado = f"Próxima captura liberada em {s//60}:{s%60:02d}"
         self.status_testes.configure(text=f"{estado}   •   {contador} prints")
+
+    def coluna_testes(self, painel, campo):
+        coluna = tk.Frame(painel, bg="#162338")
+        coluna.pack(side="left", fill="y", padx=3)
+        tk.Label(coluna, text=campo, bg="#162338", fg=VERDE, width=16,
+                 font=("Segoe UI", 10, "bold")).pack(pady=5)
+        grupo = {}
+        for valor in testes.OPCOES[campo]:
+            var = tk.BooleanVar(coluna, value=valor in self.testes.filtros.get(campo, ()))
+            grupo[valor] = var
+            tk.Checkbutton(coluna, text=valor, variable=var, fg="white", bg="#162338",
+                           activeforeground="white", activebackground="#21354b",
+                           selectcolor="#21354b", font=("Segoe UI", 10),
+                           cursor="hand2").pack(anchor="w", padx=6)
+        return grupo
 
     def abrir_testes(self):
         if self.config_testes is not None:
@@ -161,22 +186,63 @@ class Painel:
         tk.Label(caixa, bg=FUNDO, fg="#b9c9db", font=("Segoe UI", 10),
                  text="Todas as colunas marcadas precisam coincidir ao mesmo tempo.\n"
                       "Em cada coluna, basta uma das opções selecionadas.").pack()
-        painel = tk.Frame(caixa, bg=FUNDO)
-        painel.pack(padx=14, pady=14)
+        from tkinter import ttk
+        abas = ttk.Notebook(caixa)
+        abas.pack(padx=14, pady=10, fill="both", expand=True)
         escolhas = {}
-        for campo, valores in testes.OPCOES.items():
-            coluna = tk.Frame(painel, bg="#162338")
-            coluna.pack(side="left", fill="y", padx=4)
-            tk.Label(coluna, text=campo, bg="#162338", fg=VERDE, width=16,
-                     font=("Segoe UI", 11, "bold")).pack(pady=8)
-            escolhas[campo] = {}
-            for valor in valores:
-                var = tk.BooleanVar(caixa, value=valor in self.testes.filtros.get(campo, ()))
-                escolhas[campo][valor] = var
-                tk.Checkbutton(coluna, text=valor, variable=var, fg="white", bg="#162338",
-                               activeforeground="white", activebackground="#21354b",
-                               selectcolor="#21354b", font=("Segoe UI", 10),
-                               cursor="hand2").pack(anchor="w", padx=8, pady=2)
+        paginas = {
+            "Contexto": ("Gráfico", "Tendência", "Região"),
+            "Candle": ("Candle", "Cor", "Qualidade"),
+            "Região e fluxo": ("Força da região", "Confluência", "Fluxo", "Movimento"),
+            "Entrada": ("Preenchimento", "Espaço", "Gap de medida", "Entrada"),
+        }
+        for nome, grupos in paginas.items():
+            painel = tk.Frame(abas, bg=FUNDO)
+            abas.add(painel, text=nome)
+            for campo in grupos:
+                escolhas[campo] = self.coluna_testes(painel, campo)
+        anterior = None
+
+        def selecionados():
+            return {k: {v for v, var in grupo.items() if var.get()}
+                    for k, grupo in escolhas.items()}
+
+        def preencher(filtros):
+            for campo, grupo in escolhas.items():
+                for valor, var in grupo.items():
+                    var.set(valor in filtros.get(campo, ()))
+
+        def voltar(evento=None):
+            nonlocal anterior
+            if anterior is not None:
+                aba, filtros = anterior
+                preencher(filtros)
+                abas.select(aba)
+                anterior = None
+                atalho.configure(text="Só entradas")
+
+        def limpar():
+            voltar()
+            preencher({})
+
+        def entradas():
+            nonlocal anterior
+            if anterior is not None:
+                voltar()
+                return
+            anterior = abas.select(), selecionados()
+            preencher({"Entrada": {"COMPRA", "VENDA"}})
+            abas.select(len(paginas)-1)
+            atalho.configure(text="Voltar")
+
+        atalhos = tk.Frame(caixa, bg=FUNDO)
+        atalhos.pack(pady=(0,8))
+        tk.Button(atalhos, text="Limpar filtros", command=limpar, bg="#21354b", fg="white",
+                  relief="flat", padx=10).pack(side="left", padx=4)
+        atalho = tk.Button(atalhos, text="Só entradas", command=entradas, bg="#21354b",
+                           fg="white", relief="flat", padx=10, width=12)
+        atalho.pack(side="left", padx=4)
+        caixa.bind("<Escape>", voltar)
         tempo = tk.Frame(caixa, bg=FUNDO)
         tempo.pack()
         tk.Label(tempo, text="Intervalo entre prints", fg=VERDE, bg=FUNDO,
@@ -196,8 +262,7 @@ class Painel:
         self.status_testes = tk.Label(caixa, fg="white", bg=FUNDO, font=("Segoe UI", 11))
         self.status_testes.pack()
         def aplicar():
-            filtros = {k: {v for v, var in grupo.items() if var.get()}
-                       for k, grupo in escolhas.items()}
+            filtros = selecionados()
             if not any(filtros.values()):
                 messagebox.showinfo("Testes", "Marque pelo menos uma opção.", parent=caixa)
                 return
@@ -231,17 +296,18 @@ class Painel:
                       font=("Segoe UI", 10, "bold"), padx=10, pady=6).pack(side="left", padx=4)
         self.atualizar_testes()
 
-    def escolher_motivos(self, atuais):
-        caixa = tk.Toplevel(self.treino, bg=FUNDO)
+    def escolher_motivos(self, atuais, grupos=None, pai=None):
+        pai = pai or self.treino
+        caixa = tk.Toplevel(pai, bg=FUNDO)
         caixa.title("Motivos da classificação")
-        caixa.transient(self.treino)
+        caixa.transient(pai)
         caixa.resizable(False, False)
         tk.Label(caixa, text="Marque quantos motivos quiser", bg=FUNDO, fg="white",
                  font=("Segoe UI", 13, "bold")).pack(anchor="w", padx=18, pady=14)
         painel = tk.Frame(caixa, bg=FUNDO)
         painel.pack(padx=10)
         opcoes = {}
-        for titulo, grupo in coleta.MOTIVOS.items():
+        for titulo, grupo in (grupos or coleta.MOTIVOS).items():
             coluna = tk.Frame(painel, bg="#162338")
             coluna.pack(side="left", padx=4, fill="y")
             tk.Label(coluna, text=titulo, font=("Segoe UI", 10, "bold"), fg=VERDE,
@@ -532,6 +598,15 @@ class Painel:
                 notas[c].pack(side="left", padx=6)
             mostrar(0)
 
+        def treinar():
+            resumo = self.principal.ia.treinar()
+            messagebox.showinfo("IA local", resumo + "\n\nSugestões para comparação na prévia. "
+                                "Cada categoria precisa de 20 exemplos e duas classes com pelo menos 3 cada.",
+                                parent=janela)
+        tk.Button(barra, text="Treinar IA", command=treinar, bg="#21354b", fg=VERDE,
+                  padx=8, **estilo).pack(side="left", padx=(0, 8))
+        tk.Button(barra, text="Prints de testes", command=lambda: galeria_testes.Galeria(self),
+                  bg="#21354b", fg="white", padx=10, **estilo).pack(side="left", padx=(0, 8))
         tk.Button(barra, text="Meus gráficos", command=revisar, bg="#21354b", fg="white",
                   padx=14, **estilo).pack(side="left", padx=(0, 10))
         capturar = tk.Button(barra, text="Capturar gráfico", command=carregar, fg="white",
@@ -654,6 +729,8 @@ class Painel:
             painel.janela.lift()
 
     def iniciar(self, numero, monitor):
+        if not self.principal.ia.versao:
+            self.principal.ia.treinar()
         self.monitor = monitor
         plataforma = isinstance(self.tela, CapturaJanela)
         self.botao_janela.pack_forget()
@@ -691,26 +768,67 @@ class Painel:
         self.previa.bind("<Escape>", lambda e: self.definir_tela_cheia(False))
         self.previa.bind("<Double-Button-1>", lambda e: self.definir_tela_cheia(not self.tela_cheia))
         self.previa.protocol("WM_DELETE_WINDOW", self.fechar_previa)
-        self.lateral = tk.Frame(self.previa, bg="#162338")
+        self.lateral = tk.Frame(self.previa, bg=FUNDO)
         self.lateral.pack(side="right", fill="y")
-        tk.Label(self.lateral, text="Gráfico", font=("Segoe UI", 12, "bold"),
-                 bg="#162338", fg="white").pack(padx=20, pady=(24, 8))
-        self.nota = tk.Label(self.lateral, width=11, font=("Segoe UI", 14, "bold"), bg="#162338")
-        self.nota.pack(padx=6)
+        tela = tk.Canvas(self.lateral, bg=FUNDO, width=268, height=550,
+                         highlightthickness=0, yscrollincrement=18)
+        barra = tk.Scrollbar(self.lateral, command=tela.yview, width=11)
+        tela.configure(yscrollcommand=barra.set)
+        tela.pack(side="left", fill="y")
+        lista = tk.Frame(tela, bg=FUNDO)
+        tela.create_window(10, 8, anchor="nw", window=lista, width=248)
+        lista.columnconfigure(0, weight=1)
+
+        def ajustar(evento):
+            altura = lista.winfo_reqheight() + 16
+            tela.configure(scrollregion=(0, 0, 268, altura))
+            if altura > tela.winfo_height():
+                barra.pack(side="right", fill="y")
+            else:
+                barra.pack_forget()
+                tela.yview_moveto(0)
+
+        lista.bind("<Configure>", ajustar)
+        tela.bind("<Configure>", ajustar)
+        def rolar(evento):
+            if str(evento.widget).startswith(str(self.lateral)) and barra.winfo_manager():
+                tela.yview_scroll(-3 if evento.delta > 0 else 3, "units")
+        self.previa.bind("<MouseWheel>", rolar)
+        self.quadros = {}
+
         def campo(nome):
-            tk.Label(self.lateral, text=nome, bg="#162338", fg="white",
-                     font=("Segoe UI", 12, "bold")).pack(pady=(18, 4))
-            valor = tk.Label(self.lateral, text="—", bg="#162338", fg="#94a5bc",
-                             font=("Segoe UI", 11, "bold"))
-            valor.pack(padx=10)
+            indice = len(self.quadros)
+            bloco = tk.Frame(lista, bg="#19283d", padx=12, pady=8,
+                             highlightbackground="#30455e", highlightthickness=1)
+            bloco.grid(row=indice, column=0, sticky="ew", pady=4)
+            self.quadros[nome] = bloco
+            titulo = f"0{indice+1}    {nome}" if nome != "IA local" else nome
+            tk.Label(bloco, text=titulo, bg=bloco["bg"], fg="#abc2dc",
+                     font=("Segoe UI", 10, "bold")).pack(anchor="w")
+            valor = tk.Label(bloco, bg=bloco["bg"], fg="#e5edf6", wraplength=220,
+                             justify="left", font=("Segoe UI", 13, "bold"))
+            valor.pack(anchor="w", pady=(2, 0))
             return valor
+
+        def detalhe(campo, cor="#c6d4e6", negrito=False):
+            return tk.Label(campo.master, bg=campo["bg"], fg=cor, wraplength=220,
+                            justify="left", font=("Segoe UI", 10, "bold" if negrito else "normal"))
+
+        self.nota = campo("Gráfico")
         self.nota_tendencia = campo("Tendência")
-        self.detalhes = tk.Label(self.lateral, bg="#162338", fg="#b9c9db", font=("Segoe UI", 10))
-        self.detalhes.pack(pady=4)
+        self.detalhes = detalhe(self.nota_tendencia)
         self.nota_regiao = campo("Região")
-        self.aviso_regiao = tk.Label(self.lateral, bg="#162338", fg="#ffda52",
-                                     font=("Segoe UI", 10, "bold"))
-        campo("Sinal")
+        self.contexto_regiao = detalhe(self.nota_regiao)
+        self.fluxo_regiao = detalhe(self.nota_regiao)
+        self.aviso_regiao = detalhe(self.nota_regiao, "#ffda52", True)
+        self.candle_sinal = campo("Candle fechado")
+        self.contexto_candle = detalhe(self.candle_sinal)
+        self.nota_entrada = campo("Entrada")
+        simulacao = detalhe(self.nota_entrada)
+        simulacao.configure(text="Simulação M1")
+        simulacao.pack(anchor="w")
+        self.nota_ia = campo("IA local")
+        self.nota_ia.configure(font=("Segoe UI", 10))
         self.imagem = tk.Label(self.previa, bg=FUNDO, bd=0)
         self.imagem.pack(expand=True)
         self.previa.update_idletasks()
@@ -726,34 +844,126 @@ class Painel:
         self.previa.update_idletasks()
         self.atualizar_previa()
 
+    def fluxo_atual(self):
+        if not self.regiao or not self.estrutura:
+            return None
+        _, escala, dy = self.transformacao_m1
+        nivel = (self.regiao.y - dy) / escala
+        return fluxo_chegada(self.quadro_anterior, self.regiao.tipo, nivel, self.estrutura.forca)
+
+    def texto_aviso_regiao(self, fluxo=None):
+        if not self.regiao:
+            return ""
+        tipo = self.regiao.tipo
+        if fluxo is None:
+            fluxo = self.fluxo_atual()
+        if fluxo in ("Fluxo aumentando", "Muito fluxo", "Forte") or (
+                fluxo == "Ganhando força" and self.estrutura.forca == "Forte"):
+            return "Região enfraquecida"
+        if (self.tendencia, tipo) in (("BAIXA", "SUPORTE"), ("ALTA", "RESISTÊNCIA")):
+            return "Cautela"
+        return ""
+
+    def regiao_disponivel(self):
+        return (self.qualidade in ("MÉDIO", "BOM")
+                and self.tendencia in ("ALTA", "BAIXA", "LATERAL")
+                and self.regiao is not None)
+
+    def candle_disponivel(self):
+        return bool(self.regiao_disponivel() and self.ativo and self.quadro_anterior
+                    and self.leitura is not None)
+
+    def entrada_disponivel(self):
+        return self.candle_disponivel() and self.leitura.padrao.nome != "Sem padrão"
+
+    def dados_painel(self):
+        dados = dict.fromkeys(testes.OPCOES)
+        dados["Gráfico"] = self.qualidade
+        if self.qualidade not in ("MÉDIO", "BOM"):
+            return dados
+        dados["Tendência"] = self.tendencia
+        if not self.regiao_disponivel():
+            return dados
+        r = self.regiao
+        dados.update({"Região": r.tipo, "Força da região": r.forca,
+                      "Confluência": "Sim" if r.confluencias else "Não",
+                      "Fluxo": self.fluxo_atual()})
+        if not self.candle_disponivel():
+            return dados
+        leitura = self.leitura
+        b = self.quadro_anterior
+        _, escala, dy = self.transformacao_m1
+        dados.update({"Movimento": impulso(b, (r.y-dy)/escala), "Gap de medida": gap_medida(b),
+                      "Candle": leitura.padrao.nome, "Cor": "Verde" if b[-1].alta else "Vermelho"})
+        if self.entrada_disponivel():
+            dados["Entrada"] = self.entrada or "AGUARDAR"
+            if leitura.regiao:
+                dados.update({"Região do candle": leitura.regiao.tipo, "Qualidade": leitura.qualidade,
+                              "Preenchimento": leitura.preenchimento, "Espaço": leitura.espaco})
+        return dados
+
     def atualizar_previa(self):
+        valores = self.dados_painel()
+        def mostrar(nome, ativo):
+            bloco = self.quadros[nome]
+            if ativo and not bloco.winfo_manager():
+                bloco.grid()
+            elif not ativo and bloco.winfo_manager():
+                bloco.grid_remove()
+
+        def detalhe(widget, texto):
+            widget.configure(text=texto)
+            if texto:
+                widget.pack(anchor="w", pady=(3, 0))
+            else:
+                widget.pack_forget()
+
+        passou = self.qualidade in ("MÉDIO", "BOM")
+        mostrar("Tendência", passou)
+        mostrar("Região", valores["Tendência"] in ("ALTA", "BAIXA", "LATERAL"))
+        mostrar("Candle fechado", valores["Candle"])
+        mostrar("Entrada", valores["Entrada"])
         self.nota.configure(text=self.qualidade or "—", fg=CORES_GRAFICO[self.qualidade])
         cores = {"ALTA": VERDE, "BAIXA": VERDE, "LATERAL": "#ffda52",
                  "TRANSIÇÃO": "#ffad69", "INDEFINIDA": "#c7b8ff"}
-        passou = self.qualidade in ("MÉDIO", "BOM")
-        texto = self.tendencia or ("SEM DADOS" if passou else "—")
+        texto = valores["Tendência"] or ("SEM DADOS" if passou else "—")
         self.nota_tendencia.configure(text=texto, fg=cores.get(texto, "#b9c9db"))
-        self.nota_regiao.configure(text=self.regiao.tipo if self.regiao else "—",
-                                   fg="#75d9ff" if self.regiao else "#94a5bc")
-        if self.regiao and (texto, self.regiao.tipo) in (
-                ("BAIXA", "SUPORTE"), ("ALTA", "RESISTÊNCIA")):
-            self.aviso_regiao.configure(text="Cautela")
-            self.aviso_regiao.pack(after=self.nota_regiao)
-        else:
-            self.aviso_regiao.pack_forget()
-        canal = self.estrutura.canal if passou and self.estrutura and texto != "SEM DADOS" else None
         detalhes = []
         if texto != "SEM DADOS" and passou and self.estrutura:
-            detalhes.append("Força do movimento")
-            detalhes.append(self.estrutura.forca)
-        if canal:
-            nome = {"ALTA": "Canal de alta", "BAIXA": "Canal de baixa",
-                    "LATERAL": "Canal lateral", "COMPRESSÃO": "Canal estreitando"}
-            detalhes.append(nome[canal.tipo] if texto == canal.tipo else "Canal detectado")
-            if canal.estreitando and (not self.tendencia or canal.tipo != "COMPRESSÃO"):
-                detalhes.append("Estreitando")
-            detalhes.append(f"Posição {canal.posicao:.0%}")
-        self.detalhes.configure(text="\n".join(detalhes))
+            detalhes.append(f"Força · {self.estrutura.forca}")
+            canal = self.estrutura.canal
+            if canal:
+                nome = {"ALTA": "Canal de alta", "BAIXA": "Canal de baixa",
+                        "LATERAL": "Canal lateral", "COMPRESSÃO": "Canal estreitando"}
+                detalhes.append(nome[canal.tipo] if texto == canal.tipo else "Canal detectado")
+                if canal.estreitando and canal.tipo != "COMPRESSÃO":
+                    detalhes.append("Estreitando")
+                detalhes.append(f"Posição {canal.posicao:.0%}")
+        detalhe(self.detalhes, "\n".join(detalhes))
+        r = self.regiao if valores["Região"] else None
+        self.nota_regiao.configure(text=r.tipo if r else "—", fg="#75d9ff" if r else "#94a5bc")
+        detalhe(self.contexto_regiao, " · ".join([r.forca, *r.confluencias]) if r else "")
+        fluxo = valores["Fluxo"]
+        cor = {"Exaustão": VERDE, "Pouco fluxo": VERDE, "Ganhando força": "#ffda52"}
+        self.fluxo_regiao.configure(fg=cor.get(fluxo, "#ff7979"))
+        detalhe(self.fluxo_regiao, fluxo if fluxo and fluxo != "Forte" else "")
+        detalhe(self.aviso_regiao, self.texto_aviso_regiao(fluxo) if r else "")
+        self.candle_sinal.configure(text=valores["Candle"] or "",
+                                    fg=VERDE if valores["Cor"] == "Verde" else "#ff7979")
+        linhas = []
+        if valores["Movimento"]:
+            linhas.append(valores["Movimento"])
+        if valores["Gap de medida"]:
+            linhas.append("Gap de medida · " + valores["Gap de medida"])
+        if valores.get("Região do candle"):
+            linhas.extend([f"{valores['Região do candle']} · {valores['Preenchimento']}",
+                           f"{valores['Qualidade']} · {valores['Espaço']}"])
+        detalhe(self.contexto_candle, "\n".join(linhas))
+        cor = {"COMPRA": VERDE, "VENDA": "#ff7979"}.get(valores["Entrada"], "#b9c9db")
+        self.nota_entrada.configure(text=valores["Entrada"] or "", fg=cor)
+        sugestoes = [f"{k} · {v}" for k, v in self.sugestoes.items() if valores.get(k)]
+        self.nota_ia.configure(text="\n".join(sugestoes))
+        mostrar("IA local", sugestoes)
         reduzida = self.quadro_marcado()
         dados = cv.imencode(".ppm", reduzida)[1].tobytes()
         self.foto = tk.PhotoImage(data=dados, format="PPM")
@@ -845,8 +1055,16 @@ class Painel:
             raio = max(7, round(w * escala / 2) + 3)
             cv.circle(reduzida, centro, raio, (255, 220, 50), 2, cv.LINE_AA)
             numero = self.abertura.id_atual.split(":")[-1]
-            cv.putText(reduzida, f"M1 #{numero}", (centro[0] - 32, centro[1] - raio - 6),
-                       cv.FONT_HERSHEY_SIMPLEX, .48, (255, 220, 50), 1, cv.LINE_AA)
+            legenda = f"M1 #{numero}"
+            cor = (255, 220, 50)
+            if self.entrada and self.entrada_disponivel():
+                legenda += f" {self.entrada}"
+                cor = (90, 240, 100) if self.entrada == "COMPRA" else (100, 100, 255)
+            largura_texto = cv.getTextSize(legenda, cv.FONT_HERSHEY_SIMPLEX, .48, 1)[0][0]
+            pos = (max(0, min(centro[0]-32, reduzida.shape[1]-largura_texto-3)),
+                   max(15, centro[1]-raio-6))
+            for tinta, esp in [((10, 10, 10), 3), (cor, 1)]:
+                cv.putText(reduzida, legenda, pos, cv.FONT_HERSHEY_SIMPLEX, .48, tinta, esp, cv.LINE_AA)
         return reduzida
 
     def fechar_previa(self):
@@ -868,6 +1086,8 @@ class Painel:
                     self.testes.interromper()
                     self.atualizar_testes()
                     self.quadro_anterior = []
+                    self.entrada = None
+                    self.abertura.anterior = None
                     self.marcacoes_m1 = None
                     self.rastreador = RastreadorM1()
                 self.agendamento = self.janela.after(100, self.capturar)
@@ -907,7 +1127,7 @@ class Painel:
             if escala_m1 is not None:
                 self.linhas, self.zonas, self.regiao = memoria.projetar(
                     escala_m1, self.ativo, self.tendencia)
-                continuar = bool(ref) and self.qualidade in ("MÉDIO", "BOM")
+                continuar = bool(ref) and self.tendencia in ("ALTA", "BAIXA", "LATERAL")
                 avancos = 0
             else:
                 self.marcacoes_m1 = None
@@ -929,27 +1149,59 @@ class Painel:
                 if tipo and not self.linha_guia:
                     self.linha_guia = next((l for l in self.linhas if l.tipo == tipo), None)
                 self.quadro_anterior = trecho if visual else []
-                continuar = bool(ref) and self.qualidade in ("MÉDIO", "BOM")
+                continuar = bool(ref) and self.tendencia in ("ALTA", "BAIXA", "LATERAL")
                 respeitadas = []
+                rompidas = []
+                chaves = referencias(trecho[:-1]) if continuar else ()
+                canal = self.estrutura.canal if self.estrutura else None
+                if continuar:
+                    zonas(trecho, rompidas=rompidas)
                 self.zonas = (zonas(trecho, referencia=ref, por_corpos=True,
                                     respeitadas=respeitadas) if continuar else [])
                 self.regiao = (selecionar_regiao(trecho, self.tendencia, respeitadas, self.linhas,
-                                                 (), *self.ativo[:2]) if continuar else None)
+                                                 rompidas, *self.ativo[:2], canal=canal,
+                                                 chaves=chaves) if continuar else None)
                 self.pivos = identificar_pivos(trecho) if continuar else []
                 if ref and len(trecho) >= 30:
                     self.marcacoes_m1 = MarcacoesM1(trecho, self.ativo[0], self.linhas,
-                                                   self.zonas, respeitadas, self.regiao)
-            self.abertura.atualizar(self.ativo, fechados, inicio, horario, escala=self.eixo,
-                                    avaliar_sinal=continuar)
+                                                   self.zonas, respeitadas, self.regiao, tuple(rompidas),
+                                                   canal, chaves)
+                self.medidas = ia_local.medidas(self.quadro_anterior)
+                self.leitura = None
+                self.entrada = None
+            if not continuar or not self.regiao_disponivel():
+                self.leitura = None
+            elif self.leitura is None:
+                _, escala, dy = self.transformacao_m1
+                self.leitura = estudar(self.quadro_anterior, self.tendencia, (self.ativo[1]-dy)/escala)
+            ia = self.principal.ia
+            campos = ["Gráfico"]
+            if self.qualidade in ("MÉDIO", "BOM") and self.tendencia:
+                campos.append("Tendência")
+            if self.regiao_disponivel():
+                campos.append("Região")
+            if self.candle_disponivel():
+                campos.append("Candle")
+            if escala_m1 is None or self.cache_ia != (ia.versao, campos):
+                self.sugestoes = ia.sugerir(self.medidas, campos)
+                self.cache_ia = (ia.versao, campos)
+            avaliar = (continuar and self.entrada_disponivel() and escala_m1 is None
+                       and self.tendencia in ("ALTA", "BAIXA"))
+            resultado = self.abertura.atualizar(self.ativo, fechados, inicio, horario, escala=self.eixo,
+                                                avaliar_sinal=avaliar, leitura=self.leitura)
+            if not self.entrada_disponivel() or self.tendencia not in ("ALTA", "BAIXA"):
+                self.entrada = None
+            elif avaliar and resultado in ("CALL", "PUT"):
+                self.entrada = "COMPRA" if resultado == "CALL" else "VENDA"
             self.leituras = self.abertura.ids.atribuir(self.leituras, self.ativo, self.abertura.total)
             if self.testes.ativo:
-                valores = {"Gráfico": self.qualidade, "Tendência": self.tendencia,
-                           "Região": self.regiao.tipo if self.regiao else None}
+                valores = self.dados_painel()
                 if isinstance(self.tela, CapturaJanela):
                     valores["Janela"] = str(self.monitor.hwnd)
                 try:
                     self.testes.observar(inicio, valores, avancos is not None,
-                                         lambda: self.quadro_marcado(original=True))
+                                         lambda: self.quadro_marcado(original=True),
+                                         medidas=self.medidas, ocorrencia=self.abertura.id_atual)
                 except (OSError, cv.error) as erro:
                     self.testes.ativo = False
                     self.testes.interromper()
@@ -979,6 +1231,9 @@ class Painel:
         self.atualizar_testes()
         self.botao_testes.pack_forget()
         self.regiao = None
+        self.entrada = None
+        self.leitura = None
+        self.sugestoes = {}
         self.marcacoes_m1 = None
         self.quadro_anterior = []
         self.linha_guia = None
