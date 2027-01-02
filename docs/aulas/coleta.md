@@ -1,5 +1,25 @@
 # Coleta de gráficos
 
+## Escolha congelada
+
+Em resultado_opencv/pavios_fechados, os cinco pontos e tempos originais foram preservados sobre os candles históricos completos. 01, 03 e 04 terminaram em pavios, 02 acima da máxima e 05 dentro do corpo. Os segundos vieram de trajetórias artificiais. A amplitude histórica não confirma o momento da passagem.
+
+Testes registra direção, modalidade, região, fluxo e horário quando a entrada satisfaz os filtros. A prévia segue imediata. O arquivo espera a confirmação do mesmo identificador M1 e usa o quadro de fechamento com a legenda da decisão original. A elipse inclui máxima e mínima da vela escolhida. Em pavio, o ponto permanece no preço da entrada, ajustado à escala final. O intervalo conta da escolha. Capturas sem entrada seguem imediatas. Desativação, interrupção ou ausência de confirmação após 65 s descartam a pendência para não fotografar outra vela.
+
+As cinco aberturas históricas foram refeitas em resultado_opencv/aberturas_fechadas com a mesma escolha e o candle final original. No exemplo 01, o usuário reconhece resistência anterior convertida em suporte e candle vendedor antes da compra. Registrar como referência de RRC para revisão futura. A leitura automática continua SUPORTE, com RRC pausado. O fechamento positivo é desfecho, não condição da escolha.
+
+178 testes passaram incluindo fechamento contrário, identificação de coluna, mudança de escala e cancelamento. Validar ao vivo que o contador avança só depois da virada e a próxima vela não recebe a marca da anterior.
+
+## Simulação de abertura e pavio
+
+RRC horizontal e diagonal pausados no painel e em Testes. Na seleção, deixar Candle-chave vazio e marcar COMPRA e VENDA. Em Região e fluxo, filtrar Modalidade por Abertura ou Pavio. Intervalo zero registra por ocorrência. Os padrões continuam descritivos, sem autorizar entrada. A marca ciano é a simulação, a cruz cinza apenas acompanha o preço.
+
+- Abertura exige virada visual confirmada, primeiros dois segundos e fechamento anterior e preço de abertura junto à referência projetada em cada coluna. A elipse acompanha a vela. Pavio registra um ponto fixo no primeiro preço observado próximo ou além do limite externo antes de 29,000 s no relógio M1. Não exige recuo antecipado. O preço marcado usa a escala do gráfico e é reprojetado se a escala mudar.
+- Exigir gráfico liberado, tendência e pivôs concordantes e Pouco fluxo ou Exaustão. Uma marca por minuto por painel. Hipótese inicial para o limite externo é a mediana de pelo menos dois excessos de pavios anteriores com corpo junto à região. A força é a das velas fechadas. Não se mede volume. Não há execução de ordens nem avaliação de ganho.
+- 176 testes passaram. Em resultado_opencv/entradas_29s há cinco aberturas reconstruídas de imagens históricas e cinco trajetórias de teste de dois pixels por segundo sobre históricos reais. Os horários de pavio são simulados. Não contar como validação temporal. Na coleta passiva o marcador não foi confirmado na borda direita. A amostragem de gravações não forneceu cinco casos temporais. Repetir com ponto luminoso visível e espaço à direita, verificando direção, posição e tempo.
+
+Em Testes, **Selecionar todos** marca todas as opções da aba aberta, inclusive Entrada na primeira aba. **Limpar aba** desmarca somente essa aba. **Limpar filtros** desmarca as três abas.
+
 Nos novos prints de Testes, a moldura lilás com o nome do padrão identifica as velas fechadas a avaliar. A vela M1 em andamento fica fora. Sem padrão ou sem leitura de Candle, a moldura é omitida. Prints antigos permanecem inalterados.
 
 ## Desempenho na virada do M1
@@ -12,9 +32,9 @@ As duas rodadas intermediárias registraram 7 de 8 viradas cada. Na primeira tam
 
 ## Testes de Entrada e treino local
 
-Ao usar Só entradas, o mesmo botão passa a exibir Voltar. Antes de iniciar a sessão, clique em Voltar ou pressione Esc para recuperar a aba e os filtros anteriores. Limpar filtros descarta as seleções.
+Em Testes → Seleção do print, combine Gráfico, Tendência, Região, Candle-chave e Entrada opcional. Candle-chave é o padrão fechado antes da possível entrada. Por exemplo, BOM + ALTA + SUPORTE + Martelo registra o conjunto mesmo com AGUARDAR. Marcar também COMPRA exige que essa direção esteja indicada. O atalho Só entradas foi removido porque substituía as escolhas anteriores.
 
-Testes reúne Contexto, Candle, Região e fluxo e Entrada. Só entradas limpa os filtros e marca COMPRA e VENDA. Use Iniciar nova sessão com intervalo zero para registrar uma vez por ocorrência. Para estudar bloqueios, selecione AGUARDAR e um padrão. O limite continua em 30 prints por sessão.
+Detalhes do candle e Região e fluxo acrescentam condições à mesma seleção. Em cada coluna, basta uma opção marcada coincidir. Colunas vazias não restringem a captura. Limpar filtros limpa todas as abas. Use Iniciar nova sessão com intervalo zero para registrar uma vez por ocorrência. O limite continua em 30 prints por sessão.
 
 Os novos PNGs incluem as medidas e o estado do painel. Na avaliação, revise também Candle. Treinar IA recalcula sugestões por categoria a partir das classes salvas, sem usar justificativas como pesos ou enviar ordens. São necessários 20 vetores distintos por categoria e pelo menos duas classes com três exemplos cada. Prints antigos sem medidas permanecem disponíveis para revisão manual.
 

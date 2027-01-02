@@ -385,6 +385,14 @@ def classificar_tendencia(velas, nota, estrutura, *, anterior=None, linha=None):
             return leitura
     if estrutura.canal and estrutura.canal.tipo == "COMPRESSÃO":
         return "INDEFINIDA"
+    # Uma correção curta pode esconder uma diagonal que começou antes
+    # da janela local. Não sobrepor uma direção contrária dos pivôs.
+    if estado == "estrutura indefinida" and len(estrutura.linhas) == 1:
+        longa = estrutura.linhas[0]
+        sentido = 1 if longa.tipo == "LTA" else -1
+        if (longa.contatos[0][0] < xs[0] and longa.contatos[-1][0] >= xs[-15]
+                and sentido*curto >= -2 and not longa.rompida):
+            return "ALTA" if sentido == 1 else "BAIXA"
     if not estrutura.canal and _pausa_apos_rompimento(velas, h):
         return "INDEFINIDA"
     if anterior == "TRANSIÇÃO" and not estrutura.canal:

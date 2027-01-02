@@ -1,5 +1,37 @@
 # Módulo 7 · Candles
 
+## Referências do usuário · 17 prints externos
+
+### Decisões após a primeira série
+
+Para a estratégia, prevalecem a explicação mais recente do usuário e estes exemplos. As observações do professor permanecem como referência. A cor da vela fechada, por si só, não veta uma compra após vermelho ou venda após verde. Manter todos os padrões e priorizar estrela, pião e martelos. Preservar o veto contra a tendência M1.
+
+- Exigir evidência de fraqueza ou exaustão na chegada. O histórico de respeitos sozinho não basta. Em especial, 1 e 13 ilustram localização, sem aprovação automática da entrada. Se a leitura for inconclusiva, aguardar na simulação.
+- Diagonais dos exemplos 4–6 e 15. Um primeiro corte pode abrir estudo de RRC. Dois corpos distintos que entrelacem a mesma linha de forma significativa, mesmo separados, invalidam a referência. Pavio ou pequeno excesso no retorno não contam como novo corte significativo. Não confundir perda da função original com descarte definitivo da linha.
+- Pavio nos exemplos 2–3. Nos primeiros 30 s, o usuário busca proximidade do limite externo roxo ou passagem além, com preferência por maior afastamento da linha azul. Só cruzar a azul é insuficiente. Para LTA, observar o lado inferior. A preferência não comprova eficácia. Sem exigir recuo prévio como gatilho.
+
+Primeiro validar a seleção da região e o contato. Calibrar o que é excesso significativo com exemplos aceitos e rejeitados, sem fixar distância em pixels. Em analysis/linhas.py um único excesso acima da margem já pode identificar rompimento recente. Isso não equivale à contagem de dois cortes. Em seguida comparar o fluxo, depois revisar filtros de Testes. Decisões ainda não aplicadas ao código.
+
+Primeira série M1 em ordem, com predominância de tendências. As setas podem marcar a abertura seguinte. A cor final dessa vela ainda era desconhecida. Os pares 2/3 e 7/8 mostram o mesmo trecho em cada par. 10/11 compartilham histórico com alvos diferentes. Manter trechos relacionados juntos em futuras comparações.
+
+| Prints | Leitura do usuário |
+|---|---|
+| 1 | Venda simulada na abertura sobre LTB após três contatos anteriores, sem padrão obrigatório. |
+| 2–3 | Muitos pavios tornam o pequeno corpo ambíguo. Linha pelos corpos e limite externo pelos pavios anteriores. Estudar passagem acima da LTB durante a vela. |
+| 4 e 6 | RRC diagonal da antiga LTA vista por baixo. Distinguir retorno do corpo na linha e passagem intravela. Em 4 há dois testes e incerteza com doji. |
+| 5 | Vermelha indica possibilidade de pavio na LTA. Na amarela, cruzamento e retorno por corpos invalidam a linha para o usuário. Excluir azuis mesmo com reação. |
+| 7–9 | Aberturas na LTB em 7 e 8, com rompimento posterior em 8. Em 9 há forma de martelo verde na linha antes da seta de venda. |
+| 10–11 | Resistência horizontal admite estudo de corpo e pavio. Na LTA há duas aberturas de interesse após venda. |
+| 12 | Forma de estrela em suporte insuficiente para contrariar tendência M1. |
+| 13–14 | Fechamento vendedor na LTA. Em 14, sombra inferior passa e corpo volta. |
+| 15 | Reteste da LTA rompida. Separar fechamento na linha da vela apontada que a atravessa. Volume ausente. |
+| 16 | Pião de fundo e dois testes posteriores sem passagem suficiente para entrada de pavio. |
+| 17 | Corpo comprador volta à resistência após máxima acima. |
+
+**Hipóteses visuais com base na aula 1.3 do módulo 6.** Em 7, impulso isolado e depois dois corpos verdes semelhantes. Em 13, venda persistente com pausas. Em 17, expansão final após passos menores, possível exaustão sem confirmação. Comparar 1 e 8 para evitar classificar pelo desfecho. Em entrada.estudar o fluxo exclui a formação, o que pode separar o último impulso da aproximação. Avaliar ambos em separado. A observação de cor da aula 2 do módulo 7 se refere ao martelo em suporte.
+
+**Pendente.** Contrastar com rejeições do app. Para pavio, registrar instante da passagem na vela ativa e eventual recuo posterior separadamente. Janela dos primeiros 30 s relatada pelo usuário, sem verificação temporal nos prints. Nenhuma mudança em sinais ou Testes.
+
 ## Aplicação experimental no M1
 
 ### Sequência do painel solicitada pelo usuário

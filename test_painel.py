@@ -121,7 +121,7 @@ class TestZoom(unittest.TestCase):
 
 
 class TestPainel(unittest.TestCase):
-    def test_voltar_de_so_entradas_restaura_aba_e_filtros(self):
+    def test_selecao_conjunta_de_contexto_candle_e_entrada(self):
         from tkinter import ttk
         raiz = tk.Tk()
         raiz.withdraw()
@@ -139,23 +139,32 @@ class TestPainel(unittest.TestCase):
         def marcados():
             return {k for k, b in filtros.items() if b.getboolean(b.getvar(b["variable"]))}
 
-        filtros["BOM"].invoke()
-        abas.select(1)
-        filtros["Martelo"].invoke()
-        atalho = botoes["Só entradas"]
-        atalho.invoke()
-        self.assertEqual(abas.index("current"), 3)
-        self.assertEqual(marcados(), {"COMPRA", "VENDA"})
-        self.assertEqual(atalho["text"], "Voltar")
-        atalho.invoke()
-        self.assertEqual(abas.index("current"), 1)
-        self.assertEqual(marcados(), {"BOM", "Martelo"})
-        self.assertEqual(atalho["text"], "Só entradas")
-        self.assertFalse(painel.testes.ativo)
-        atalho.invoke()
+        self.assertNotIn("Só entradas", botoes)
+        for indice in range(len(abas.tabs())):
+            abas.select(indice)
+            botoes["Selecionar todos"].invoke()
+            self.assertEqual(marcados(), {nome for nome, opcao in filtros.items()
+                                         if abas.index(opcao.master.master) <= indice})
+            botoes["Limpar aba"].invoke()
+            self.assertEqual(marcados(), {nome for nome, opcao in filtros.items()
+                                         if abas.index(opcao.master.master) < indice})
+            botoes["Selecionar todos"].invoke()
+        botoes["Limpar filtros"].invoke()
+        abas.select(0)
+        conjunto = {"BOM", "ALTA", "SUPORTE", "Martelo", "COMPRA"}
+        for valor in conjunto:
+            self.assertEqual(str(filtros[valor].master.master), abas.select())
+            filtros[valor].invoke()
+        self.assertEqual(marcados(), conjunto)
         botoes["Limpar filtros"].invoke()
         self.assertFalse(marcados())
-        self.assertEqual(atalho["text"], "Só entradas")
+        for valor in conjunto - {"COMPRA"}:
+            filtros[valor].invoke()
+        abas.select(1)
+        filtros["Verde"].invoke()
+        botoes["Iniciar nova sessão"].invoke()
+        self.assertEqual(painel.testes.filtros, {"Gráfico": {"BOM"}, "Tendência": {"ALTA"},
+                         "Região": {"SUPORTE"}, "Candle": {"Martelo"}, "Cor": {"Verde"}})
 
     def test_exaustao_e_reacao_nao_enfraquecem_regiao(self):
         from analysis.regiao import Regiao

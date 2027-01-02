@@ -17,6 +17,7 @@ class Regiao:
     confluencias: tuple = ()
     margem: float = 0
     piso_rrc: bool = False
+    origem_diagonal: str = ""
 
 
 @dataclass
@@ -31,6 +32,9 @@ class MarcacoesM1:
     rompidas: tuple = ()
     canal: object = None
     chaves: tuple = ()
+    retornos: tuple = ()
+    contatos_simulados: tuple = ()
+    marca: object = None
 
     def escala_atual(self, velas, ativo):
         if avancos_mesmo_grafico(self.velas, velas) != 0:
@@ -59,10 +63,12 @@ class MarcacoesM1:
         if ativo:
             preco = (ativo[1]-dy)/escala
             self.regiao = selecionar_regiao(self.velas, tendencia, self.respeitadas,
-                                            self.linhas, self.rompidas, self.x, preco, anterior=self.regiao,
+                                            self.linhas + self.retornos, self.rompidas, self.x, preco, anterior=self.regiao,
                                             canal=self.canal, chaves=self.chaves)
+        visiveis = self.linhas + tuple(l for l in self.retornos
+                                       if self.regiao and self.regiao.origem_diagonal == l.tipo)
         linhas = tuple(replace(l, contatos=tuple((x+dx,y(v)) for x,v in l.contatos),
-                               ajuste=l.ajuste*escala) for l in self.linhas)
+                               ajuste=l.ajuste*escala) for l in visiveis)
         zonas = [replace(z, inicio=z.inicio+dx, fim=z.fim+dx,
                          contatos=[x+dx for x in z.contatos], topo=y(z.topo), base=y(z.base))
                  for z in self.zonas]
@@ -145,14 +151,15 @@ def selecionar_regiao(velas, tendencia, horizontais, linhas, rompidas, x, preco,
         chaves = referencias(velas[:-1])
     passo = max(1, median(centro(b)-centro(a) for a,b in zip(velas, velas[1:])))
 
-    def incluir(tipo, y, distancia, contatos, reacoes=(), margem=0, piso_rrc=False):
+    def incluir(tipo, y, distancia, contatos, reacoes=(), margem=0, piso_rrc=False,
+                origem_diagonal=""):
         apoios = []
         if any(abs(n-y) <= .2*h for n in chaves):
             apoios.append("Candle-chave")
         if canal and abs(canal.meio(x)-y) <= .2*h:
             apoios.append("50% do canal")
         for linha in linhas:
-            if linha.contatos != contatos and abs(linha.y(x)-y) <= .2*h:
+            if not linha.rompida and linha.contatos != contatos and abs(linha.y(x)-y) <= .2*h:
                 apoios.append(linha.tipo)
         diagonal = tipo in ("LTA", "LTB")
         if diagonal and any(not z.rompida and not z.pendente and len(z.contatos) >= 3
@@ -165,7 +172,7 @@ def selecionar_regiao(velas, tendencia, horizontais, linhas, rompidas, x, preco,
         pontos += len(set(apoios))
         forca = "FORTE" if pontos >= 3 else "MÉDIA" if pontos >= 1 else "FRACA"
         candidatas.append(Regiao(tipo, y, distancia, forca, tuple(dict.fromkeys(apoios)),
-                                 margem, piso_rrc))
+                                 margem, piso_rrc, origem_diagonal))
     # A proximidade é medida até a borda mais próxima, não até o centro.
     for z in rompidas:
         distancia = max(0, z.topo-preco, preco-z.base)
@@ -182,6 +189,22 @@ def selecionar_regiao(velas, tendencia, horizontais, linhas, rompidas, x, preco,
     for linha in linhas:
         y = linha.y(x)
         distancia = abs(y-preco)
+        if linha.rompida:
+            # LTA rompida vira teto. LTB rompida vira piso. Uma quebra
+            # isolada sem afastamento e retorno ainda não é um reteste.
+            lado = 1 if linha.tipo == "LTA" else -1
+            excesso = lado*(preco-y)
+            # A abertura do candle de retorno também documenta o afastamento.
+            # Só considerar os corpos do lado rompido, nunca a ponta do pavio.
+            afastamento = max((max(lado*(p-linha.y(centro(c)))
+                                   for p in (c.abertura, c.fechamento))
+                               for c in velas[-16:] if centro(c) > linha.contatos[-1][0]),
+                              default=0)
+            if (-.25*h <= excesso <= .35*h
+                    and afastamento >= max(.4*h, excesso+.3*h)):
+                incluir("RRC", y, distancia, tuple(p[0] for p in linha.contatos),
+                        margem=.2*h, piso_rrc=lado < 0, origem_diagonal=linha.tipo)
+            continue
         if len(linha.contatos) >= 3 and distancia <= h:
             incluir(linha.tipo, y, distancia, linha.contatos)
     return min(candidatas, key=lambda r: (-len(r.confluencias), r.distancia), default=None)

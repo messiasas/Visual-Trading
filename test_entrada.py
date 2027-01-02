@@ -133,6 +133,21 @@ class TestFormacoes(unittest.TestCase):
 
 
 class TestAprendizado(unittest.TestCase):
+    def test_print_do_conjunto_independe_de_entrada_quando_desmarcada(self):
+        raiz = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch("monitor_testes.PASTA", raiz))
+        m = MonitorTestes()
+        valores = {"Gráfico": "BOM", "Tendência": "ALTA", "Região": "SUPORTE", "Candle": "Martelo"}
+        m.iniciar({campo: {valor} for campo, valor in valores.items()})
+        def imagem():
+            return np.zeros((200, 640, 3), np.uint8)
+        for i, campo in enumerate(valores):
+            m.observar(i, {**valores, campo: None, "Entrada": "COMPRA"}, True, imagem)
+        self.assertEqual(m.total, 0)
+        m.observar(4, {**valores, "Entrada": "AGUARDAR"}, True, imagem)
+        self.assertEqual(m.total, 1)
+        self.assertEqual(len(list(m.pasta.glob("*.png"))), 1)
+
     def test_filtros_e_medidas_no_png(self):
         raiz = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch("monitor_testes.PASTA",raiz/"prints"))

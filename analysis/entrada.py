@@ -62,7 +62,7 @@ def avaliar(velas, padrao, regiao, tendencia, obstaculos, fluxo, abertura):
     return Leitura(padrao, regiao, toque, qualidade, espaco, fluxo, candidato)
 
 
-def estudar(velas, tendencia, abertura):
+def estudar(velas, tendencia, abertura, *, incluir_rrc=True):
     padrao = reconhecer(velas)
     antes = velas[:-padrao.tamanho]
     if len(antes) < 30 or tendencia not in ("ALTA", "BAIXA", "LATERAL"):
@@ -71,7 +71,8 @@ def estudar(velas, tendencia, abertura):
     estrutura = analisar_estrutura(antes)
     horizontais, rompidas = [], []
     zonas(antes, por_corpos=True, respeitadas=horizontais)
-    zonas(antes, rompidas=rompidas)
+    if incluir_rrc:
+        zonas(antes, rompidas=rompidas)
     chaves = referencias(antes)
     x = centro(velas[-1])
     sinal = velas[-padrao.tamanho:]

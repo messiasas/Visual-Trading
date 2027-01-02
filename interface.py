@@ -8,6 +8,7 @@ import coleta
 import galeria_testes
 import ia_local
 from analysis.entrada import estudar
+from analysis.simulacao import preparar, detectar
 from analysis.padroes import referencias, impulso, gap_medida
 from time import perf_counter
 
@@ -18,7 +19,7 @@ from capture import ScreenCapture
 from capture.janelas import CapturaJanela, listar_janelas
 from analysis.pivos import identificar_pivos
 from analysis.grafico import classificar_grafico
-from analysis.linhas import rompimento_recente
+from analysis.linhas import acompanhar_diagonais, rompimento_recente
 from analysis.regiao import MarcacoesM1, selecionar_regiao
 from analysis.movimento import (analisar_estrutura, classificar_tendencia, fluxo_chegada,
                                 avancos_mesmo_grafico, projetar_linha)
@@ -74,6 +75,7 @@ class Painel:
         self.previa_pendente = False
         self.ultimo_desenho = 0
         self.entrada_exibida = None
+        self.minuto_marcado = None
         self.treino = None
         self.testes = testes.MonitorTestes()
         self.ia = ia_local.Assistente()
@@ -149,7 +151,9 @@ class Painel:
         estado = "Concluído" if monitor.total == testes.LIMITE else "Desativado"
         if monitor.ativo:
             estado = "Aguardando condições" if monitor.ultimo is not None else "Aguardando imagem"
-            if monitor.registrado:
+            if monitor.pendente:
+                estado = "Entrada escolhida • Aguardando fechamento M1"
+            elif monitor.registrado:
                 estado = "Registrado • Aguardando nova ocorrência"
             elif monitor.restante:
                 s = monitor.restante
@@ -159,7 +163,8 @@ class Painel:
     def coluna_testes(self, painel, campo):
         coluna = tk.Frame(painel, bg="#162338")
         coluna.pack(side="left", fill="y", padx=3)
-        tk.Label(coluna, text=campo, bg="#162338", fg=VERDE, width=16,
+        titulo = {"Candle": "Candle-chave", "Entrada": "Entrada (opcional)"}.get(campo, campo)
+        tk.Label(coluna, text=titulo, bg="#162338", fg=VERDE, width=19,
                  font=("Segoe UI", 10, "bold")).pack(pady=5)
         grupo = {}
         for valor in testes.OPCOES[campo]:
@@ -188,65 +193,39 @@ class Painel:
         tk.Label(caixa, text="Testes de captura", font=("Segoe UI", 16, "bold"),
                  bg=FUNDO, fg="white").pack(pady=(18, 5))
         tk.Label(caixa, bg=FUNDO, fg="#b9c9db", font=("Segoe UI", 10),
-                 text="Todas as colunas marcadas precisam coincidir ao mesmo tempo.\n"
-                      "Em cada coluna, basta uma das opções selecionadas.").pack()
+                 text="O print é salvo quando todas as colunas marcadas coincidem. Em cada coluna, basta uma opção.\n"
+                      "Entradas são salvas após o fechamento M1. Escolha a modalidade em Região e fluxo.").pack()
         from tkinter import ttk
         abas = ttk.Notebook(caixa)
         abas.pack(padx=14, pady=10, fill="both", expand=True)
         escolhas = {}
         paginas = {
-            "Contexto": ("Gráfico", "Tendência", "Região"),
-            "Candle": ("Candle", "Cor", "Qualidade"),
-            "Região e fluxo": ("Força da região", "Confluência", "Fluxo", "Movimento"),
-            "Entrada": ("Preenchimento", "Espaço", "Gap de medida", "Entrada"),
+            "Seleção do print": ("Gráfico", "Tendência", "Região", "Candle", "Entrada"),
+            "Detalhes do candle": ("Cor", "Qualidade", "Preenchimento", "Espaço", "Gap de medida"),
+            "Região e fluxo": ("Força da região", "Confluência", "Fluxo", "Movimento", "Modalidade"),
         }
         for nome, grupos in paginas.items():
             painel = tk.Frame(abas, bg=FUNDO)
             abas.add(painel, text=nome)
             for campo in grupos:
                 escolhas[campo] = self.coluna_testes(painel, campo)
-        anterior = None
-
         def selecionados():
             return {k: {v for v, var in grupo.items() if var.get()}
                     for k, grupo in escolhas.items()}
 
-        def preencher(filtros):
-            for campo, grupo in escolhas.items():
-                for valor, var in grupo.items():
-                    var.set(valor in filtros.get(campo, ()))
-
-        def voltar(evento=None):
-            nonlocal anterior
-            if anterior is not None:
-                aba, filtros = anterior
-                preencher(filtros)
-                abas.select(aba)
-                anterior = None
-                atalho.configure(text="Só entradas")
-
-        def limpar():
-            voltar()
-            preencher({})
-
-        def entradas():
-            nonlocal anterior
-            if anterior is not None:
-                voltar()
-                return
-            anterior = abas.select(), selecionados()
-            preencher({"Entrada": {"COMPRA", "VENDA"}})
-            abas.select(len(paginas)-1)
-            atalho.configure(text="Voltar")
+        def marcar(valor, todas_as_abas=False):
+            grupos = escolhas if todas_as_abas else paginas[abas.tab("current", "text")]
+            for campo in grupos:
+                for var in escolhas[campo].values():
+                    var.set(valor)
 
         atalhos = tk.Frame(caixa, bg=FUNDO)
         atalhos.pack(pady=(0,8))
-        tk.Button(atalhos, text="Limpar filtros", command=limpar, bg="#21354b", fg="white",
-                  relief="flat", padx=10).pack(side="left", padx=4)
-        atalho = tk.Button(atalhos, text="Só entradas", command=entradas, bg="#21354b",
-                           fg="white", relief="flat", padx=10, width=12)
-        atalho.pack(side="left", padx=4)
-        caixa.bind("<Escape>", voltar)
+        for nome, acao in (("Selecionar todos", lambda: marcar(True)),
+                           ("Limpar aba", lambda: marcar(False)),
+                           ("Limpar filtros", lambda: marcar(False, todas_as_abas=True))):
+            tk.Button(atalhos, text=nome, command=acao, bg="#21354b", fg="white",
+                      relief="flat", padx=10).pack(side="left", padx=4)
         tempo = tk.Frame(caixa, bg=FUNDO)
         tempo.pack()
         tk.Label(tempo, text="Intervalo entre prints", fg=VERDE, bg=FUNDO,
@@ -867,12 +846,17 @@ class Painel:
             return None
         _, escala, dy = self.transformacao_m1
         nivel = (self.regiao.y - dy) / escala
-        return fluxo_chegada(self.quadro_anterior, self.regiao.tipo, nivel, self.estrutura.forca)
+        tipo = self.regiao.tipo
+        if tipo in ("LTA", "LTB", "RRC"):
+            tipo = "SUPORTE" if tipo == "LTA" or self.regiao.piso_rrc else "RESISTÊNCIA"
+        return fluxo_chegada(self.quadro_anterior, tipo, nivel, self.estrutura.forca)
 
     def texto_aviso_regiao(self, fluxo=None):
         if not self.regiao:
             return ""
         tipo = self.regiao.tipo
+        if tipo in ("LTA", "LTB"):
+            return ""
         if fluxo is None:
             fluxo = self.fluxo_atual()
         if fluxo in ("Fluxo aumentando", "Muito fluxo", "Forte") or (
@@ -900,6 +884,12 @@ class Painel:
         if self.qualidade not in ("MÉDIO", "BOM"):
             return dados
         dados["Tendência"] = self.tendencia
+        marca = self.marcacoes_m1.marca if self.ativo and self.marcacoes_m1 else None
+        if marca:
+            dados.update({"Região": marca.regiao, "Fluxo": marca.fluxo,
+                          "Entrada": marca.direcao, "Modalidade": marca.modalidade,
+                          "Segundo M1": round(marca.segundo, 2)})
+            return dados
         if not self.regiao_disponivel():
             return dados
         r = self.regiao
@@ -958,13 +948,14 @@ class Painel:
                     detalhes.append("Estreitando")
                 detalhes.append(f"Posição {canal.posicao:.0%}")
         detalhe(self.detalhes, "\n".join(detalhes))
-        r = self.regiao if valores["Região"] else None
-        self.nota_regiao.configure(text=r.tipo if r else "—", fg="#75d9ff" if r else "#94a5bc")
+        r = self.regiao if valores["Região"] and not valores.get("Modalidade") else None
+        self.nota_regiao.configure(text=valores["Região"] or "—", fg="#75d9ff" if valores["Região"] else "#94a5bc")
         detalhe(self.contexto_regiao, " · ".join([r.forca, *r.confluencias]) if r else "")
         fluxo = valores["Fluxo"]
         cor = {"Exaustão": VERDE, "Pouco fluxo": VERDE, "Ganhando força": "#ffda52"}
         self.fluxo_regiao.configure(fg=cor.get(fluxo, "#ff7979"))
-        detalhe(self.fluxo_regiao, fluxo if fluxo and fluxo != "Forte" else "")
+        mostrar_forte = r and r.tipo in ("LTA", "LTB")
+        detalhe(self.fluxo_regiao, fluxo if fluxo and (fluxo != "Forte" or mostrar_forte) else "")
         detalhe(self.aviso_regiao, self.texto_aviso_regiao(fluxo) if r else "")
         self.candle_sinal.configure(text=valores["Candle"] or "",
                                     fg=VERDE if valores["Cor"] == "Verde" else "#ff7979")
@@ -978,7 +969,10 @@ class Painel:
                            f"{valores['Qualidade']} · {valores['Espaço']}"])
         detalhe(self.contexto_candle, "\n".join(linhas))
         cor = {"COMPRA": VERDE, "VENDA": "#ff7979"}.get(valores["Entrada"], "#b9c9db")
-        self.nota_entrada.configure(text=valores["Entrada"] or "", fg=cor)
+        texto_entrada = valores["Entrada"] or ""
+        if valores.get("Modalidade"):
+            texto_entrada += f"\n{valores['Modalidade']} · {valores['Segundo M1']:.1f}s"
+        self.nota_entrada.configure(text=texto_entrada, fg=cor)
         self.entrada_exibida = self.entrada
         sugestoes = [f"{k} · {v}" for k, v in self.sugestoes.items() if valores.get(k)]
         self.nota_ia.configure(text="\n".join(sugestoes))
@@ -1027,12 +1021,16 @@ class Painel:
             x_atual = self.marcacoes_m1.x + dx
         for linha in self.linhas or ([self.rompimento[0]] if self.rompimento else []):
             cor = (255, 176, 45) if linha.tipo == "LTA" else (176, 93, 255)
+            if linha.rompida:
+                if not self.regiao or self.regiao.origem_diagonal != linha.tipo:
+                    continue
+                cor = (170, 170, 170)
             x = linha.contatos[0][0]
             fim = x_atual if x_atual is not None else self.leituras[-1].caixa[0]
-            if self.rompimento:
+            if self.rompimento and not linha.rompida:
                 fim = self.rompimento[1]
                 cor = (170, 170, 170)
-            tx, ty, deslocamento = self.transformacao_m1 if self.rompimento else (0, 1, 0)
+            tx, ty, deslocamento = self.transformacao_m1 if self.rompimento and not linha.rompida else (0, 1, 0)
             a = round((x+tx)*escala), round((linha.y(x)*ty+deslocamento)*escala)
             b = round((fim+tx)*escala), round((linha.y(fim)*ty+deslocamento)*escala)
             cv.line(reduzida, a, b, cor, 2, cv.LINE_AA)
@@ -1040,7 +1038,7 @@ class Painel:
                 cv.circle(reduzida, (round((cx+tx)*escala), round((linha.y(cx)*ty+deslocamento)*escala)), 3, cor, -1)
             pos = (a[0], max(16, min(a[1] + (19 if linha.tipo == "LTA" else -9), reduzida.shape[0]-4)))
             for tinta, esp in [((10, 10, 10), 3), (cor, 1)]:
-                texto = linha.tipo + (" rompida" if self.rompimento else "")
+                texto = "RRC " + linha.tipo if linha.rompida else linha.tipo + (" rompida" if self.rompimento else "")
                 cv.putText(reduzida, texto, pos, cv.FONT_HERSHEY_SIMPLEX, .5, tinta, esp, cv.LINE_AA)
         for z in self.zonas:
             cor = (40, 40, 255) if z.resistencia else (60, 255, 30)
@@ -1074,6 +1072,10 @@ class Painel:
             x = round(x_atual*escala)
             y = round(self.regiao.y*escala)
             cv.line(reduzida, (x-36,y), (x+36,y), (255,217,117), 2, cv.LINE_AA)
+        if self.ativo and self.marcacoes_m1 and self.marcacoes_m1.marca:
+            _, sy, dy = self.transformacao_m1
+            testes.desenhar_marca(reduzida, self.marcacoes_m1.marca, self.ativo, escala, sy, dy)
+            return reduzida
         if original and self.candle_disponivel():
             testes.destacar_padrao(reduzida, self.quadro_anterior, self.leitura.padrao,
                                    self.transformacao_m1, self.ativo)
@@ -1081,7 +1083,7 @@ class Painel:
             x, y, w = self.ativo
             centro = (round(x * escala), round(y * escala))
             raio = max(7, round(w * escala / 2) + 3)
-            cv.circle(reduzida, centro, raio, (255, 220, 50), 2, cv.LINE_AA)
+            cv.drawMarker(reduzida, centro, (205, 205, 205), cv.MARKER_CROSS, raio, 1)
             numero = self.abertura.id_atual.split(":")[-1]
             legenda = f"M1 #{numero}"
             cor = (255, 220, 50)
@@ -1164,8 +1166,9 @@ class Painel:
                 avancos = 0
             else:
                 self.marcacoes_m1 = None
-                self.estrutura = analisar_estrutura(trecho) if visual and len(trecho) >= 30 else None
-                self.linhas = self.estrutura.linhas if self.estrutura else ()
+                ativas, _ = acompanhar_diagonais(fechados, incluir_rrc=False) if visual else ((), ())
+                self.estrutura = analisar_estrutura(trecho, ativas) if visual and len(trecho) >= 30 else None
+                self.linhas = ativas
                 self.rompimento = rompimento_recente(trecho) if visual and not self.linhas else None
                 guia = projetar_linha(self.linha_guia, self.quadro_anterior, trecho, avancos)
                 anterior = self.tendencia if avancos is not None else None
@@ -1180,33 +1183,33 @@ class Painel:
                 tipo = {"ALTA": "LTA", "BAIXA": "LTB"}.get(self.tendencia)
                 self.linha_guia = guia if tipo and self.tendencia == anterior else None
                 if tipo and not self.linha_guia:
-                    self.linha_guia = next((l for l in self.linhas if l.tipo == tipo), None)
+                    self.linha_guia = next((l for l in ativas if l.tipo == tipo), None)
                 self.quadro_anterior = trecho if visual else []
                 continuar = bool(ref) and self.tendencia in ("ALTA", "BAIXA", "LATERAL")
                 respeitadas = []
-                rompidas = []
                 chaves = referencias(trecho[:-1]) if continuar else ()
                 canal = self.estrutura.canal if self.estrutura else None
-                if continuar:
-                    zonas(trecho, rompidas=rompidas)
                 self.zonas = (zonas(trecho, referencia=ref, por_corpos=True,
                                     respeitadas=respeitadas) if continuar else [])
-                self.regiao = (selecionar_regiao(trecho, self.tendencia, respeitadas, self.linhas,
-                                                 rompidas, *self.ativo[:2], canal=canal,
+                self.regiao = (selecionar_regiao(trecho, self.tendencia, respeitadas, ativas,
+                                                 (), *self.ativo[:2], canal=canal,
                                                  chaves=chaves) if continuar else None)
                 self.pivos = identificar_pivos(trecho) if continuar else []
                 if ref and len(trecho) >= 30:
-                    self.marcacoes_m1 = MarcacoesM1(trecho, self.ativo[0], self.linhas,
-                                                   self.zonas, respeitadas, self.regiao, tuple(rompidas),
-                                                   canal, chaves)
+                    self.marcacoes_m1 = MarcacoesM1(trecho, self.ativo[0], ativas,
+                                                   self.zonas, respeitadas, self.regiao, (), canal, chaves)
+                    if continuar:
+                        self.marcacoes_m1.contatos_simulados = preparar(
+                            trecho, self.tendencia, self.estrutura.forca, ativas, respeitadas, self.ativo[0])
                 self.medidas = ia_local.medidas(self.quadro_anterior)
                 self.leitura = None
                 self.entrada = None
-            if not continuar or not self.regiao_disponivel():
+            if not continuar or not self.regiao_disponivel() or (self.regiao and self.regiao.origem_diagonal):
                 self.leitura = None
             elif self.leitura is None:
                 _, escala, dy = self.transformacao_m1
-                self.leitura = estudar(self.quadro_anterior, self.tendencia, (self.ativo[1]-dy)/escala)
+                self.leitura = estudar(self.quadro_anterior, self.tendencia, (self.ativo[1]-dy)/escala,
+                                       incluir_rrc=False)
             ia = self.principal.ia
             campos = ["Gráfico"]
             if self.qualidade in ("MÉDIO", "BOM") and self.tendencia:
@@ -1218,24 +1221,40 @@ class Painel:
             if escala_m1 is None or self.cache_ia != (ia.versao, campos):
                 self.sugestoes = ia.sugerir(self.medidas, campos)
                 self.cache_ia = (ia.versao, campos)
-            avaliar = (continuar and self.entrada_disponivel() and escala_m1 is None
-                       and self.tendencia in ("ALTA", "BAIXA"))
             total_anterior = self.abertura.total
-            resultado = self.abertura.atualizar(self.ativo, fechados, instante, horario, escala=self.eixo,
-                                                avaliar_sinal=avaliar, leitura=self.leitura)
-            if not self.entrada_disponivel() or self.tendencia not in ("ALTA", "BAIXA"):
-                self.entrada = None
-            elif avaliar and resultado in ("CALL", "PUT"):
-                self.entrada = "COMPRA" if resultado == "CALL" else "VENDA"
+            self.abertura.atualizar(self.ativo, fechados, instante, horario, escala=self.eixo,
+                                    avaliar_sinal=False)
+            memoria = self.marcacoes_m1
+            self.entrada = None
+            if continuar and memoria and memoria.contatos_simulados:
+                virada = self.abertura.total != total_anterior and self.abertura.ultimo_fechado is not None
+                segundo = horario.second + horario.microsecond/1e6
+                minuto = horario.replace(second=0, microsecond=0)
+                if memoria.marca is None and self.minuto_marcado != minuto:
+                    _, sy, dy = self.transformacao_m1
+                    memoria.marca = detectar(memoria.contatos_simulados, (self.ativo[1]-dy)/sy,
+                                             segundo, virada)
+                if memoria.marca:
+                    self.minuto_marcado = minuto
+                    self.entrada = memoria.marca.direcao
             self.leituras = self.abertura.ids.atribuir(self.leituras, self.ativo, self.abertura.total)
             if self.testes.ativo:
                 valores = self.dados_painel()
                 if isinstance(self.tela, CapturaJanela):
                     valores["Janela"] = str(self.monitor.hwnd)
                 try:
+                    if self.testes.pendente:
+                        confirmada = self.abertura.ultimo_fechado
+                        ultima = next((c for c in reversed(self.leituras)
+                                       if confirmada and c.identificador == confirmada.identificador
+                                       and fechados and c.caixa == fechados[-1].caixa), None)
+                        self.testes.fechar_entrada(
+                            inicio, ultima, fechados[:-1],
+                            lambda: cv.cvtColor(np.asarray(frame), cv.COLOR_BGRA2BGR))
                     self.testes.observar(inicio, valores, avancos is not None,
                                          lambda: self.quadro_marcado(original=True),
-                                         medidas=self.medidas, ocorrencia=self.abertura.id_atual)
+                                         medidas=self.medidas, ocorrencia=self.abertura.id_atual,
+                                         memoria=memoria)
                 except (OSError, cv.error) as erro:
                     self.testes.ativo = False
                     self.testes.interromper()
@@ -1279,6 +1298,7 @@ class Painel:
         self.botao_testes.pack_forget()
         self.regiao = None
         self.entrada = None
+        self.minuto_marcado = None
         self.leitura = None
         self.sugestoes = {}
         self.marcacoes_m1 = None

@@ -15,7 +15,7 @@ PASTA = Path(__file__).resolve().parent / "prints_testes"
 BASICAS = {
     "Gráfico": ("BOM", "MÉDIO", "RUIM"),
     "Tendência": ("ALTA", "BAIXA", "LATERAL", "TRANSIÇÃO", "INDEFINIDA", "SEM DADOS"),
-    "Região": ("SUPORTE", "RESISTÊNCIA", "LTA", "LTB", "RRC"),
+    "Região": ("SUPORTE", "RESISTÊNCIA", "LTA", "LTB"),
 }
 OPCOES = {
     **BASICAS,
@@ -30,8 +30,37 @@ OPCOES = {
     "Gap de medida": ("Alta", "Baixa"),
     "Confluência": ("Sim", "Não"),
     "Entrada": ("COMPRA", "VENDA", "AGUARDAR"),
+    "Modalidade": ("Abertura", "Pavio"),
 }
 LIMITE = 30
+
+
+def desenhar_marca(imagem, marca, ativo, escala=1, sy=1, dy=0, *, fechada=None):
+    """Preço registrado na escala da entrada, fixo durante o restante do minuto."""
+    x, atual, largura = ativo
+    x = round(x*escala)
+    y = round((marca.preco*sy+dy)*escala)
+    cor = (255, 246, 0)
+    fundo = (30, 21, 12)
+    abertura = marca.modalidade == "Abertura"
+    if abertura:
+        topo, base = ((fechada.maxima, fechada.minima) if fechada else
+                      sorted((y, round(atual*escala))))
+        centro = (x, (topo+base)//2)
+        eixos = (max(9, round(largura*escala*.65)+4), (base-topo)//2+10)
+        for tinta, esp in ((fundo, 5), (cor, 2)):
+            cv.ellipse(imagem, centro, eixos, 0, 0, 360, tinta, esp, cv.LINE_AA)
+    else:
+        cv.circle(imagem, (x, y), 8, fundo, -1, cv.LINE_AA)
+        cv.circle(imagem, (x, y), 6, cor, -1, cv.LINE_AA)
+    modalidade = "ABERTURA" if abertura else "PAVIO"
+    texto = f"{marca.direcao}  |  {modalidade}  {marca.segundo:.1f}s"
+    w = cv.getTextSize(texto, cv.FONT_HERSHEY_SIMPLEX, .51, 1)[0][0]+20
+    a = x+18 if x+18+w <= imagem.shape[1] else max(0,x-w-18)
+    b = min(imagem.shape[0]-31, max(1, y-15))
+    cv.rectangle(imagem, (a,b), (a+w,b+29), fundo, -1)
+    cv.rectangle(imagem, (a,b), (a+w,b+29), cor, 1)
+    cv.putText(imagem, texto, (a+10,b+20), cv.FONT_HERSHEY_SIMPLEX,.51,cor,1,cv.LINE_AA)
 
 
 def destacar_padrao(imagem, velas, padrao, transformacao, ativo):
@@ -91,6 +120,7 @@ class MonitorTestes:
         self.interromper()
 
     def interromper(self):
+        self.pendente = None
         self.registrado = False
         self.ultimo = None
         self.ocorrencia = None
@@ -112,14 +142,42 @@ class MonitorTestes:
             return 0
         return max(0, ceil(self.proxima - self.ultimo))
 
-    def observar(self, agora, valores, continuo, renderizar, *, medidas=None, ocorrencia=None):
+    def fechar_entrada(self, agora, candle, anteriores, quadro):
+        """Somente a coluna confirmada da escolha pode concluir o print."""
+        if not self.ativo or not self.pendente:
+            return
+        inicio, coluna, memoria, valores, medidas, instante = self.pendente
+        if agora-inicio > 65:
+            self.pendente = None
+            return
+        if not candle or candle.identificador != coluna:
+            return
+        transformacao = memoria.escala_atual(anteriores, None)
+        if not transformacao:
+            return
+        dx, sy, dy = transformacao
+        x, _, largura, _ = candle.caixa
+        centro = x+largura/2
+        if abs(centro-memoria.x-dx) > max(3, largura*.45):
+            return
+        imagem = quadro()
+        desenhar_marca(imagem, memoria.marca, (centro, candle.fechamento, largura),
+                       sy=sy, dy=dy, fechada=candle)
+        self.pendente = None
+        self._salvar(inicio, {**valores, "Captura": "Vela fechada"}, medidas, instante, imagem)
+
+    def observar(self, agora, valores, continuo, renderizar, *, medidas=None, ocorrencia=None,
+                 memoria=None):
         if not self.ativo:
             return
         # Uma nova ocorrência não antecipa o prazo da última captura.
+        if self.pendente:
+            self.ultimo = agora
+            return
         if not continuo or (self.ultimo is not None and agora-self.ultimo > 3):
             self.interromper()
         self.ultimo = agora
-        if ocorrencia != self.ocorrencia and ("Entrada" in self.filtros or "Candle" in self.filtros):
+        if ocorrencia != self.ocorrencia and {"Entrada","Candle","Modalidade"}.intersection(self.filtros):
             self.registrado = False
         self.ocorrencia = ocorrencia
         if not all(valores.get(campo) in aceitos for campo, aceitos in self.filtros.items()):
@@ -128,7 +186,12 @@ class MonitorTestes:
         if self.registrado or self.restante:
             return
         instante = datetime.now()
-        imagem = renderizar()
+        if valores.get("Modalidade") and memoria and memoria.marca and ocorrencia:
+            self.pendente = agora, ocorrencia, memoria, valores.copy(), medidas, instante
+            return
+        self._salvar(agora, valores, medidas, instante, renderizar())
+
+    def _salvar(self, agora, valores, medidas, instante, imagem):
         rodape = cv.copyMakeBorder(imagem, 0, 68, 0, 0, cv.BORDER_CONSTANT, value=(36,24,16))
         tempo = f"Intervalo {self.intervalo//60}:{self.intervalo%60:02d}" if self.intervalo else "Por ocorrencia"
         basicos = "  |  ".join(f"{k}: {v or '-'}" for k,v in valores.items()

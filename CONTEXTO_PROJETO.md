@@ -2,6 +2,26 @@
 
 ## Ponto de retomada
 
+**Cinco pavios revistos após fechamento.** [Conferência histórica](docs/aulas/coleta.md#escolha-congelada). O ponto simulado 02 ficou acima da máxima e o 05 dentro do corpo. Não contabilizar os segundos como observados. Continua pendente a validação intravela.
+
+**Testes · print no fechamento M1.** [Escolha congelada](docs/aulas/coleta.md#escolha-congelada). Entrada e direção definidas no momento original, captura após confirmar a mesma vela fechada. Cinco aberturas históricas refeitas. Usuário identifica RRC no exemplo 01, avaliação automática continua pausada. 178 testes passaram. Pendente conferir a virada ao vivo.
+
+**RRC pausado · [abertura e pavio em simulação](docs/aulas/coleta.md#simulação-de-abertura-e-pavio).** Círculo de abertura e ponto de pavio antes de 29 s, sem depender de padrão. Filtro Modalidade em Região e fluxo. 176 testes passaram. Cinco exemplos de abertura histórica e cinco de pavio com movimento e tempo simulados. Coleta passiva sem marcador confirmado junto à borda direita. Pendente validar ao vivo o momento da marca em cada modalidade. Não acionar botões da plataforma.
+
+**Etapa 3 · precisão das diagonais.** [Dois recortes da LTA azul e amarela](docs/aulas/contatos-etapa-3.md#precisão-das-bordas-dos-corpos). A busca local e a ampliada exigem proximidade dos corpos. A azul foi recuperada e a amarela rejeitada. Print 5 preservado. No 6 a tendência ficou indefinida e o RRC não foi exibido. 172 testes passaram. Próximo passo é validar as diagonais ao vivo sem anotações.
+
+**Etapa 3 · print 5 e RRC diagonal implementados na prévia.** [Resultados e limites](docs/aulas/contatos-etapa-3.md#após-a-correção). 171 testes passaram. Em 25 quadros simulados da imagem, LTA presente até a quebra e descartada após o segundo corte. RRC LTA no 6 com colunas recuperadas. Validar ao vivo a estabilidade da tendência, o descarte da linha e os retestes antes de avançar para gatilhos de abertura ou pavio. Nenhuma ordem.
+
+**Etapa 3 iniciada · [comparação dos prints 4, 5, 6 e 15](docs/aulas/contatos-etapa-3.md).** Sem recuperação da LTA de referência nos contatos em leitura isolada. Lacunas nos prints anotados 4 e 6. Primeiro testar continuidade da diagonal antes do contato, usando 5 como contraste entre respeito e invalidação. Separar abertura e pavio sem depender do padrão. Sem mudanças no app ou validação ao vivo.
+
+**Seletividade · critérios esclarecidos pelo usuário.** [Decisões após os 17 prints](docs/aulas/04-candles.md#decisões-após-a-primeira-série). Primeiro validar contato e seleção das diagonais, comparando pequeno excesso no RRC com dois cortes significativos mesmo separados. Exigir fraqueza ou exaustão, sem veto universal pela cor. Pavio perto ou além do limite externo nos primeiros 30 s. Manter padrões, priorizar estrela, pião e martelos. Apenas documentação atualizada.
+
+**Seletividade · primeira série de 17 prints externos.** [Referências e dúvidas](docs/aulas/04-candles.md#referências-do-usuário--17-prints-externos). Validar primeiro a distinção entre padrão fechado, abertura na linha e passagem intravela. Contrastar 1 e 8 com exemplos recusados do app antes de mudar critérios ou Testes. Apenas análise visual e documental. Preservar veto M1.
+
+**Testes · seleção por aba.** Selecionar todos e Limpar aba afetam só a aba aberta. Limpar filtros continua global. 169 testes passaram, incluindo a seleção nas três abas. Próxima conferência em sessão de captura ao vivo.
+
+**Testes · seleção conjunta.** O usuário substituiu o atalho Só entradas por filtros simultâneos de Gráfico, Tendência, Região, Candle-chave e Entrada opcional na primeira aba. [Coleta](docs/aulas/coleta.md). Passaram 169 testes automatizados, incluindo captura com AGUARDAR quando Entrada está desmarcada. Falta conferir a seleção em sessão ao vivo.
+
 **Destaque nos prints de Testes.** Moldura lilás e nome da formação fechada projetados na escala atual, excluindo o M1 aberto. Passaram 168 testes automatizados. Próxima conferência em print ao vivo de padrão com várias velas.
 
 **Desempenho com quatro gráficos M1.** [Captura e validação ao vivo](docs/aulas/coleta.md). Quatro prévias abertas durante 125 segundos na rodada final, mediana de 0,50 a 0,51 s entre análises por gráfico. Oito viradas registradas sem repetição, seis fechamentos visíveis de imediato e dois recuperados somente para histórico. Limite de 1,5 s, veto M1 e proibição de entradas retroativas preservados. 167 testes passaram. Sem reprodução de gravação, envio de ordens ou alteração da estratégia. Próxima validação em simulação com Testes ativo e conferência da leitura da última vela no primeiro quadro da nova coluna.

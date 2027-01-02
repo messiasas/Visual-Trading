@@ -8,10 +8,52 @@ import cv2 as cv
 import numpy as np
 
 from interface import Painel
-from monitor_testes import MonitorTestes
+from monitor_testes import MonitorTestes, ler_dados
+from analysis.simulacao import Marca
+from analysis.regiao import MarcacoesM1
+from models.candle import Candle
 
 
 class TestCapturas(unittest.TestCase):
+    def test_escolha_congelada_ate_o_fechamento(self):
+        self.m.iniciar({"Entrada": {"COMPRA", "VENDA"}})
+        antigas = [Candle((12*i, 20+i, 8, 18), 33+i, 10, False) for i in range(30)]
+        memoria = MarcacoesM1(antigas, 364, (), [], [],
+                              marca=Marca("Abertura","COMPRA",62,.3,"LTA","Pouco fluxo"))
+        escolha = {"Entrada":"COMPRA", "Candle":None, "Modalidade":"Abertura"}
+        self.m.observar(0, escolha, True, self.render, ocorrencia="a", memoria=memoria)
+        escolha["Entrada"] = "VENDA"
+        self.m.observar(1, escolha, True, self.render, ocorrencia="a", memoria=memoria)
+        fim = Candle((360, 40, 8, 49), 80, 19, False, "a")
+        self.m.fechar_entrada(59, fim._replace(identificador="b"), antigas, self.render)
+        self.render.assert_not_called()
+        quadro = lambda: np.zeros((180,640,3),np.uint8)
+        self.m.fechar_entrada(60, fim, antigas, quadro)
+        self.assertEqual(self.m.total, 1)
+        png = next(self.destino.rglob("*.png")).read_bytes()
+        self.assertEqual(ler_dados(png)["painel"]["Entrada"], "COMPRA")
+        imagem = cv.imdecode(np.frombuffer(png, np.uint8), cv.IMREAD_COLOR)
+        for y in (30,98):
+            self.assertGreater(imagem[y,364,0], 200)
+        self.m.observar(60, escolha, True, self.render, ocorrencia="b", memoria=memoria)
+        self.assertIsNotNone(self.m.pendente)
+        self.m.interromper()
+        self.assertIsNone(self.m.pendente)
+
+    def test_preco_do_pavio_reprojetado_no_fechamento(self):
+        self.m.iniciar({"Modalidade":{"Pavio"}})
+        antigas = [Candle((12*i,20+i,8,18),33+i,10,False) for i in range(30)]
+        memoria = MarcacoesM1(antigas,364,(),[],[],
+                              marca=Marca("Pavio","VENDA",40,11,"LTB","Exaustão"))
+        self.m.observar(11,{"Entrada":"VENDA","Modalidade":"Pavio","Candle":None},
+                        True,self.render,ocorrencia="a",memoria=memoria)
+        novas = [Candle((12*i+4,50+2*i,8,36),76+2*i,20,False) for i in range(30)]
+        fim = Candle((364,80,8,76),150,16,False,"a")
+        self.m.fechar_entrada(60,fim,novas,lambda: np.zeros((180,640,3),np.uint8))
+        imagem = cv.imread(str(next(self.destino.rglob("*.png"))))
+        self.assertTupleEqual(tuple(imagem[90,368]), (255,246,0))
+        self.assertFalse(imagem[150,368].any())
+
     def setUp(self):
         self.destino = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch("monitor_testes.PASTA", self.destino))
