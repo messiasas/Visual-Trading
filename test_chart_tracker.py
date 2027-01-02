@@ -136,6 +136,15 @@ class TestRastreador(unittest.TestCase):
         self.leituras = [Leitura((i * 14, 50, 10, 20), 50, 20, True) for i in range(40)]
 
     @patch("vision.chart_tracker.localizar_preco")
+    def test_amostra_intermediaria_confirma_apenas_a_nova_coluna(self, localizar):
+        for previo in (100, 113):
+            rastreador = RastreadorM1()
+            localizar.side_effect = [(100, 90), (114, 84), (previo, 86)]
+            rastreador.atualizar(None, self.area, self.leituras)
+            atual = rastreador.atualizar(None, self.area, self.leituras, amostra=object())
+            self.assertEqual(atual, (114, 84, 10) if previo == 113 else None)
+
+    @patch("vision.chart_tracker.localizar_preco")
     def test_movimento_perda_e_retomada(self, localizar):
         localizar.side_effect = [(100, 90), (101, 84), None, (99, 80), (98, 80),
                                  (120, 80), (120, 78)]

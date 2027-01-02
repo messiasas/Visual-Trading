@@ -15,7 +15,8 @@ from analysis.padroes import reconhecer, gap_medida, impulso, referencias
 from analysis.regiao import Regiao, selecionar_regiao
 from analysis.zones import Zona, AberturaM1
 from models.candle import Candle
-from monitor_testes import MonitorTestes
+from monitor_testes import MonitorTestes, destacar_padrao
+from analysis.padroes import Padrao
 
 
 def vela(abre, fecha, superior=1, inferior=1):
@@ -25,6 +26,20 @@ def vela(abre, fecha, superior=1, inferior=1):
 
 
 class TestFormacoes(unittest.TestCase):
+    def test_moldura_do_print_segue_apenas_a_formacao_fechada(self):
+        b = [Candle((200+20*i, 40, 12, 30), 45, 10, True) for i in range(3)]
+        for n, nome in enumerate(("Martelo", "Engolfo de alta", "Estrela da tarde"), 1):
+            imagem = np.zeros((240, 400, 3), np.uint8)
+            with patch("monitor_testes.cv.putText") as texto:
+                destacar_padrao(imagem, b, Padrao(nome, n), (10, 2, 5), (276, 90, 12))
+                self.assertEqual(texto.call_args.args[1], nome)
+            self.assertTrue(imagem[80, 208+20*(3-n)].any())
+            self.assertFalse(imagem[80, :206+20*(3-n)].any())
+            self.assertFalse(imagem[:, 270:].any())
+        imagem.fill(0)
+        destacar_padrao(imagem, b, Padrao(), (0, 1, 0), (276, 90, 12))
+        self.assertFalse(imagem.any())
+
     def test_entrada_na_abertura_em_duas_direcoes(self):
         # Resistência com fundos descendentes e sua imagem espelhada.
         b = serie()[:30]

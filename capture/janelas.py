@@ -73,8 +73,9 @@ def listar_janelas():
 
 
 class CapturaJanela:
-    """Só o quadro mais recente passa da thread de captura para a interface."""
+    """O quadro mais recente e uma amostra anterior para confirmar o marcador M1."""
     monitores = ()
+    amostra_anterior = None
 
     def __init__(self, janela):
         from windows_capture import WindowsCapture
@@ -84,13 +85,16 @@ class CapturaJanela:
         self.pendente = None
         self.encerrada = False
         self.ultima = None
-        captura = WindowsCapture(window_hwnd=janela.hwnd, cursor_capture=False)
+        captura = WindowsCapture(window_hwnd=janela.hwnd, cursor_capture=False,
+                                 minimum_update_interval=120)
 
         @captura.event
         def on_frame_arrived(frame, capture_control):
             agora = perf_counter()
             if self.pendente is None or agora - self.pendente[0] >= .09:
-                self.pendente = agora, frame.frame_buffer.copy()
+                # Uma única publicação, sem fila nem cadeia de referências antigas.
+                anterior = self.pendente[:2] if self.pendente else None
+                self.pendente = agora, frame.frame_buffer.copy(), anterior
 
         @captura.event
         def on_closed():
@@ -111,10 +115,15 @@ class CapturaJanela:
             return None
         if quadro[0] == self.ultima:
             return None
-        self.ultima, self.ultimo_frame = quadro
+        self.amostra_anterior = None
+        anterior = quadro[2] if len(quadro) > 2 else None
+        if (anterior and self.ultima is not None and self.ultima < anterior[0] < quadro[0]
+                and quadro[0] - anterior[0] <= .4 and anterior[1].shape == quadro[1].shape):
+            self.amostra_anterior = anterior[1]
+        self.ultima, self.ultimo_frame = quadro[:2]
         return self.ultimo_frame
 
     def fechar(self):
         if not self.controle.is_finished():
             self.controle.stop()
-        self.pendente = self.ultimo_frame = None
+        self.pendente = self.ultimo_frame = self.amostra_anterior = None

@@ -2,6 +2,12 @@
 
 ## Ponto de retomada
 
+**Destaque nos prints de Testes.** Moldura lilás e nome da formação fechada projetados na escala atual, excluindo o M1 aberto. Passaram 168 testes automatizados. Próxima conferência em print ao vivo de padrão com várias velas.
+
+**Desempenho com quatro gráficos M1.** [Captura e validação ao vivo](docs/aulas/coleta.md). Quatro prévias abertas durante 125 segundos na rodada final, mediana de 0,50 a 0,51 s entre análises por gráfico. Oito viradas registradas sem repetição, seis fechamentos visíveis de imediato e dois recuperados somente para histórico. Limite de 1,5 s, veto M1 e proibição de entradas retroativas preservados. 167 testes passaram. Sem reprodução de gravação, envio de ordens ou alteração da estratégia. Próxima validação em simulação com Testes ativo e conferência da leitura da última vela no primeiro quadro da nova coluna.
+
+**Quatro gráficos simultâneos.** Corrigida a abertura do terceiro painel e da prévia em [captura por janela](docs/aulas/coleta.md). Outra janela disponível em todos os painéis, com seletor compartilhado. 165 testes automatizados passaram. Teste ao vivo curto com quatro janelas da IQ Option e quatro prévias abertas, 59, 59, 60 e 57 candles na última leitura. Sem gravação, prints ou ordens. A atualização ficou mais lenta com quatro análises. Próxima validação em simulação durante várias viradas M1, medindo intervalos por painel e eventuais viradas perdidas.
+
 **Testes · retorno de Só entradas.** Antes de iniciar a sessão, Voltar ou Esc recupera a aba e as seleções anteriores. Conferido com teste de interface usando BOM e Martelo em abas diferentes. Passaram 165 testes automatizados. Próxima conferência manual com o atalho Esc na janela de Testes.
 
 **Painel lateral por etapas.** Quadros separados e numerados com rolagem. A ausência de região interrompe Candle fechado e Entrada, inclusive nos filtros, sugestões da IA e marcações. Sem padrão, Entrada fica oculta. [Critérios](docs/aulas/04-candles.md). Passaram 164 testes automatizados. Conferida a rolagem em prévia simulada de 960 × 400. Próxima validação ao vivo em simulação com região aparecendo e desaparecendo durante o M1. Sem reprodução de gravação nesta etapa.

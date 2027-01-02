@@ -115,8 +115,9 @@ def _estender_pavios(velas, hsv):
     return resultado
 
 
-def ler_candles(frame) -> list[Candle]:
-    hsv = cv.cvtColor(np.asarray(frame), cv.COLOR_BGR2HSV)
+def ler_candles(frame, *, hsv=None) -> list[Candle]:
+    if hsv is None:
+        hsv = cv.cvtColor(np.asarray(frame), cv.COLOR_BGR2HSV)
     verde = cv.inRange(hsv, (35, 65, 75), (95, 255, 255))
     vermelho = cv.inRange(hsv, (0, 65, 75), (10, 255, 255))
     vermelho |= cv.inRange(hsv, (165, 65, 75), (179, 255, 255))

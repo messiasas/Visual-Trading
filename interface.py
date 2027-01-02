@@ -2,7 +2,7 @@ import ctypes
 import os
 import monitor_testes as testes
 import tkinter as tk
-from datetime import datetime
+from datetime import datetime, timedelta
 from tkinter import messagebox, filedialog
 import coleta
 import galeria_testes
@@ -70,6 +70,10 @@ class Painel:
         self.bordas = []
         self.agendamento = None
         self.previa = None
+        self.foto = None
+        self.previa_pendente = False
+        self.ultimo_desenho = 0
+        self.entrada_exibida = None
         self.treino = None
         self.testes = testes.MonitorTestes()
         self.ia = ia_local.Assistente()
@@ -653,7 +657,10 @@ class Painel:
                  bg=FUNDO, fg="#b9c9db", font=("Segoe UI", 10)).pack(pady=(7, 0))
 
     def escolher_janela(self):
+        if self.principal is not self:
+            return self.principal.escolher_janela()
         if self.seletor is not None:
+            self.seletor.deiconify()
             self.seletor.lift()
             return
         caixa = self.seletor = tk.Toplevel(self.janela, bg=FUNDO)
@@ -670,10 +677,7 @@ class Painel:
                     origem.mostrar()
                     atualizar()
                     return
-                if origem.hwnd in self.paineis:
-                    self.paineis[origem.hwnd].janela.lift()
-                    return
-                if origem.minimizada():
+                if origem.hwnd not in self.paineis and origem.minimizada():
                     origem.mostrar()
                 self.abrir_plataforma(origem)
                 fechar()
@@ -712,8 +716,12 @@ class Painel:
         atualizar()
 
     def abrir_plataforma(self, origem):
+        if self.principal is not self:
+            return self.principal.abrir_plataforma(origem)
         if origem.hwnd in self.paineis:
-            self.paineis[origem.hwnd].janela.lift()
+            janela = self.paineis[origem.hwnd].janela
+            janela.deiconify()
+            janela.lift()
             return
         captura = CapturaJanela(origem)
         painel = self
@@ -726,6 +734,7 @@ class Painel:
         self.paineis[origem.hwnd] = painel
         painel.iniciar(None, origem)
         if origem.hwnd in self.paineis:
+            painel.janela.update_idletasks()
             painel.janela.lift()
 
     def iniciar(self, numero, monitor):
@@ -743,7 +752,7 @@ class Painel:
         self.botao_treino.pack_forget()
         self.zoom.pack(padx=24, pady=(12, 18))
         self.ver.pack(padx=46, pady=(0, 10))
-        if plataforma and self.principal is self:
+        if plataforma:
             self.botao_janela.configure(text="Outra janela")
             self.botao_janela.pack(padx=46, pady=(0, 10))
         self.botao_treino.pack(padx=46, pady=(0, 10))
@@ -754,11 +763,18 @@ class Painel:
         self.capturar()
 
     def abrir_previa(self):
-        if isinstance(self.tela, CapturaJanela) and self.tela.sem_imagem():
-            return
         if self.previa is not None:
+            self.previa.deiconify()
             self.previa.lift()
             return
+        if isinstance(self.tela, CapturaJanela) and self.tela.sem_imagem():
+            # Outra análise pode ter ocupado o tempo desde o último quadro.
+            self.previa_pendente = True
+            return
+        self._mostrar_previa()
+
+    def _mostrar_previa(self):
+        self.previa_pendente = False
         self.previa = tk.Toplevel(self.janela, bg=FUNDO)
         self.previa.title("F11 ou duplo clique: tela cheia  |  Esc: sair  |  ▼ Topo laranja  |  ▲ Fundo lilás  |  M1 em ciano  |  Corpos em amarelo  |  Resistência em vermelho  |  Suporte em verde")
         if isinstance(self.tela, CapturaJanela):
@@ -835,6 +851,8 @@ class Painel:
         win = ctypes.windll.user32
         win.SetWindowDisplayAffinity(win.GetParent(self.previa.winfo_id()), 0x11)
         self.atualizar_previa()
+        self.previa.update_idletasks()
+        self.previa.lift()
 
     def definir_tela_cheia(self, ativar):
         if self.tela_cheia == ativar:
@@ -961,25 +979,22 @@ class Painel:
         detalhe(self.contexto_candle, "\n".join(linhas))
         cor = {"COMPRA": VERDE, "VENDA": "#ff7979"}.get(valores["Entrada"], "#b9c9db")
         self.nota_entrada.configure(text=valores["Entrada"] or "", fg=cor)
+        self.entrada_exibida = self.entrada
         sugestoes = [f"{k} · {v}" for k, v in self.sugestoes.items() if valores.get(k)]
         self.nota_ia.configure(text="\n".join(sugestoes))
         mostrar("IA local", sugestoes)
         reduzida = self.quadro_marcado()
         dados = cv.imencode(".ppm", reduzida)[1].tobytes()
-        self.foto = tk.PhotoImage(data=dados, format="PPM")
-        self.imagem.configure(image=self.foto)
+        if self.foto is None:
+            self.foto = tk.PhotoImage(data=dados, format="PPM")
+            self.imagem.configure(image=self.foto)
+        else:
+            self.foto.configure(data=dados, format="PPM")
 
     def quadro_marcado(self, original=False):
         canal = (self.estrutura.canal if self.estrutura and self.qualidade in ("MÉDIO", "BOM")
                  and self.tendencia not in (None, "SEM DADOS") else None)
-        quadro = cv.cvtColor(np.asarray(self.tela.ultimo_frame), cv.COLOR_BGRA2BGR)
-        if self.area:
-            x, y, direita, base = self.area
-            cv.rectangle(quadro, (x, y), (direita-1, base-1), (200, 200, 200), 1)
-        for item in self.leituras:
-            x, _, w, _ = item.caixa
-            y = item.topo_corpo
-            cv.rectangle(quadro, (x, y), (x+w-1, y+item.altura_corpo-1), (0, 255, 255), 1)
+        quadro = np.asarray(self.tela.ultimo_frame)
         altura, largura = quadro.shape[:2]
         if original:
             escala = 1
@@ -988,8 +1003,18 @@ class Painel:
             escala = min(disponivel / largura, self.previa.winfo_height() / altura)
         else:
             escala = min(1, 1100 / largura, 650 / altura)
-        modo = cv.INTER_AREA if escala < 1 else cv.INTER_LINEAR
-        reduzida = cv.resize(quadro, None, fx=escala, fy=escala, interpolation=modo)
+        if escala != 1:
+            quadro = cv.resize(quadro, None, fx=escala, fy=escala, interpolation=cv.INTER_LINEAR)
+        reduzida = cv.cvtColor(quadro, cv.COLOR_BGRA2BGR)
+        if self.area:
+            x, y, direita, base = self.area
+            cv.rectangle(reduzida, (round(x*escala), round(y*escala)),
+                         (round((direita-1)*escala), round((base-1)*escala)), (200, 200, 200), 1)
+        for item in self.leituras:
+            x, _, w, _ = item.caixa
+            y = item.topo_corpo
+            cv.rectangle(reduzida, (round(x*escala), round(y*escala)),
+                         (round((x+w-1)*escala), round((y+item.altura_corpo-1)*escala)), (0, 255, 255), 1)
         dx, sy, dy = self.transformacao_m1
         if canal:
             for borda in (canal.superior.y, canal.inferior.y, canal.meio):
@@ -1049,6 +1074,9 @@ class Painel:
             x = round(x_atual*escala)
             y = round(self.regiao.y*escala)
             cv.line(reduzida, (x-36,y), (x+36,y), (255,217,117), 2, cv.LINE_AA)
+        if original and self.candle_disponivel():
+            testes.destacar_padrao(reduzida, self.quadro_anterior, self.leitura.padrao,
+                                   self.transformacao_m1, self.ativo)
         if self.ativo:
             x, y, w = self.ativo
             centro = (round(x * escala), round(y * escala))
@@ -1068,6 +1096,7 @@ class Painel:
         return reduzida
 
     def fechar_previa(self):
+        self.previa_pendente = False
         if self.previa is not None:
             self.previa.destroy()
             self.previa = None
@@ -1094,17 +1123,21 @@ class Painel:
                 return
             if isinstance(self.tela, CapturaJanela):
                 self.ver.configure(state="normal")
-            local = datetime.now().astimezone()
+            instante = inicio
+            if isinstance(self.tela, CapturaJanela) and getattr(self.tela, "ultima", None) is not None:
+                instante = self.tela.ultima
+            local = datetime.now().astimezone() - timedelta(seconds=perf_counter()-instante)
             self.instante_frame = local.isoformat()
             self.area, self.leituras = analisar_monitor(frame)
             preco = ler_preco(frame, self.area)
             self.eixo = calibrar(frame, self.area, preco)
             leitura = ler_hora(frame) if self.area else None
             primeira_sincronia = self.relogio.sincronizado is None
-            horario = self.relogio.atualizar(local, inicio, leitura)
+            horario = self.relogio.atualizar(local, instante, leitura)
             if primeira_sincronia and self.relogio.sincronizado:
                 self.abertura.sincronizar_inicio(horario)
-            self.ativo = self.rastreador.atualizar(frame, self.area, self.leituras)
+            amostra = self.tela.amostra_anterior if isinstance(self.tela, CapturaJanela) else None
+            self.ativo = self.rastreador.atualizar(frame, self.area, self.leituras, amostra=amostra)
             aviso, adequado = orientar_zoom(self.area, self.leituras)
             self.zoom.configure(text=aviso, fg=VERDE if adequado else "#ffcb76")
             fechados = self.leituras[:-1]
@@ -1187,7 +1220,8 @@ class Painel:
                 self.cache_ia = (ia.versao, campos)
             avaliar = (continuar and self.entrada_disponivel() and escala_m1 is None
                        and self.tendencia in ("ALTA", "BAIXA"))
-            resultado = self.abertura.atualizar(self.ativo, fechados, inicio, horario, escala=self.eixo,
+            total_anterior = self.abertura.total
+            resultado = self.abertura.atualizar(self.ativo, fechados, instante, horario, escala=self.eixo,
                                                 avaliar_sinal=avaliar, leitura=self.leitura)
             if not self.entrada_disponivel() or self.tendencia not in ("ALTA", "BAIXA"):
                 self.entrada = None
@@ -1209,15 +1243,28 @@ class Painel:
                                          parent=self.janela)
                 self.atualizar_testes()
             if self.previa is not None:
-                self.atualizar_previa()
+                # Reserve o tempo de desenho para a mudança de vela. Atualize
+                # imediatamente uma entrada ou a remoção da entrada anterior.
+                varias = len(self.principal.paineis) > 1
+                critico = varias and (horario.second >= 59 or horario.second < 3)
+                mudou = self.abertura.total != total_anterior or self.entrada != self.entrada_exibida
+                if mudou or not varias or (not critico and inicio-self.ultimo_desenho >= .9):
+                    self.atualizar_previa()
+                    self.ultimo_desenho = inicio
+            elif self.previa_pendente:
+                self._mostrar_previa()
         except Exception as erro:
             self.parar()
             messagebox.showerror("Falha no monitoramento", str(erro), parent=self.principal.janela)
             if self.principal is not self:
                 self.janela.destroy()
             return
-        espera = 1 / FPS - (perf_counter() - inicio)
-        self.agendamento = self.janela.after(max(1, round(espera * 1000)), self.capturar)
+        # Com vários gráficos, temporizadores sempre vencidos impedem o Tk de
+        # desenhar janelas novas. Deixe a fila de desenho avançar a cada ciclo.
+        def reagendar():
+            espera = 1 / FPS - (perf_counter() - inicio)
+            self.agendamento = self.janela.after(max(1, round(espera * 1000)), self.capturar)
+        self.agendamento = self.janela.after_idle(reagendar)
 
     def parar(self):
         if isinstance(self.tela, CapturaJanela):

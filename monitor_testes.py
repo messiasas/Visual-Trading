@@ -34,6 +34,34 @@ OPCOES = {
 LIMITE = 30
 
 
+def destacar_padrao(imagem, velas, padrao, transformacao, ativo):
+    """Projeta a formação fechada na escala atual do print, sem incluir o M1 aberto."""
+    if padrao.nome == "Sem padrão" or len(velas) < padrao.tamanho:
+        return
+    grupo = velas[-padrao.tamanho:]
+    dx, escala, dy = transformacao
+    altura, largura = imagem.shape[:2]
+    x, _, w = ativo
+    esquerda = max(1, round(grupo[0].caixa[0]+dx)-2)
+    ultimo_x, _, corpo, _ = grupo[-1].caixa
+    direita = min(largura-2, round(x-w/2)-2, round(ultimo_x+corpo+dx)+1)
+    topo = max(1, round(min(c.maxima for c in grupo)*escala+dy)-5)
+    base = min(altura-2, round(max(c.minima for c in grupo)*escala+dy)+5)
+    if direita <= esquerda or base <= topo:
+        return
+    cor = (218, 104, 255)
+    cv.rectangle(imagem, (esquerda, topo), (direita, base), cor, 2)
+    texto = normalize("NFKD", padrao.nome).encode("ascii", "ignore").decode()
+    fonte = cv.FONT_HERSHEY_SIMPLEX
+    tamanho = cv.getTextSize(texto, fonte, .55, 1)[0][0] + 16
+    # Posicionar à esquerda para deixar a legenda de entrada livre.
+    a = max(0, direita-tamanho)
+    b = base+5 if base+33 < altura else max(0, topo-33)
+    cv.rectangle(imagem, (a,b), (a+tamanho,b+27), (42,24,43), -1)
+    cv.rectangle(imagem, (a,b), (a+tamanho,b+27), cor, 1)
+    cv.putText(imagem, texto, (a+8,b+19), fonte, .55, (255,255,255), 1, cv.LINE_AA)
+
+
 def incluir_dados(png, dados):
     """Metadados locais no PNG, sem arquivo auxiliar ou dependência de OCR."""
     texto = b"VisualTrading\0" + json.dumps(dados, allow_nan=False).encode("ascii")

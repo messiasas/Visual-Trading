@@ -1,5 +1,15 @@
 # Coleta de gráficos
 
+Nos novos prints de Testes, a moldura lilás com o nome do padrão identifica as velas fechadas a avaliar. A vela M1 em andamento fica fora. Sem padrão ou sem leitura de Candle, a moldura é omitida. Prints antigos permanecem inalterados.
+
+## Desempenho na virada do M1
+
+Cada janela pede imagens ao Windows com intervalo mínimo de 120 ms. A análise usa o instante da captura. Para confirmar o salto do marcador em duas imagens, pode consultar a amostra intermediária inédita de mesma resolução, até 400 ms antes do quadro atual. A confirmação continua exigindo o mesmo gráfico, largura compatível e intervalo de até 1,5 s. A detecção reutiliza as cores já convertidas e limita a busca do marcador à faixa de preço e à linha encontrada.
+
+Com várias janelas, a prévia é redesenhada no máximo a cada 0,9 s em condições normais. Do segundo 59 até o fim do segundo 2, o app prioriza a análise e suspende redesenhos de rotina. Uma virada ou mudança de Entrada atualiza a prévia imediatamente. Os filtros e prints continuam sendo avaliados independentemente do desenho.
+
+As duas rodadas intermediárias registraram 7 de 8 viradas cada. Na primeira também havia testes automatizados em execução. Após os ajustes finais, em 125 s com quatro prévias de janelas de 1920 × 1080, a mediana por janela ficou entre 0,504 e 0,509 s, com máximo de 1,368 s entre análises. Nas duas viradas consecutivas os intervalos entre marcadores confirmados ficaram entre 0,367 e 0,871 s. Cada gráfico registrou ambas as viradas uma única vez. Seis velas fechadas estavam disponíveis na primeira leitura da virada e duas na seguinte. A recuperação tardia só alimenta o histórico. O teste mediu captura e reconhecimento, sem garantir que toda entrada elegível seja identificada. Repetir com gravação de prints de Testes ativa.
+
 ## Testes de Entrada e treino local
 
 Ao usar Só entradas, o mesmo botão passa a exibir Voltar. Antes de iniciar a sessão, clique em Voltar ou pressione Esc para recuperar a aba e os filtros anteriores. Limpar filtros descarta as seleções.
@@ -12,7 +22,9 @@ Primeiro treino de Gráfico com 99 exemplos. Comparação exploratória com os c
 
 ## Origem da captura
 
-Na tela inicial, escolha um monitor ou **Escolher janela**. A lista identifica janelas do executável IQ Option.exe pelo número da janela no Windows. **Localizar** traz a instância para a frente. **Analisar** restaura a janela se preciso. Use **Outra janela** no primeiro painel para adicionar uma segunda instância. Cada painel acompanha a aba exibida naquela janela e tem memória, prévia e configuração de TESTES próprias. Os prints de janela mostram seu identificador no rodapé.
+Na tela inicial, escolha um monitor ou **Escolher janela**. A lista identifica janelas do executável IQ Option.exe pelo número da janela no Windows. **Localizar** traz a instância para a frente. **Analisar** restaura a janela se preciso. Use **Outra janela** em qualquer painel da IQ Option para adicionar outra instância. **Ver painel** restaura o painel existente. Cada painel acompanha a aba exibida naquela janela e tem memória, prévia e configuração de TESTES próprias. Os prints de janela mostram seu identificador no rodapé.
+
+Ao testar quatro gráficos, o terceiro pedido de prévia foi descartado porque o último quadro processado tinha mais de dois segundos. Agora Ver marcações aguarda o próximo quadro nesse caso. O agendamento também dá tempo para desenhar as janelas entre análises. No teste ao vivo após a correção, as quatro prévias abriram e exibiram os gráficos. A cadência com quatro janelas ainda precisa ser validada durante as viradas M1.
 
 Janelas podem ficar sobrepostas. Manter as plataformas restauradas. Quando minimizadas ou sem imagens novas, a captura pausa. **Parar** interrompe apenas aquela análise. Fechar o painel principal encerra todas. A captura de janelas usa windows-capture, sem recorrer à tela inteira se a janela fechar. Teste ao vivo breve com duas instâncias confirmou captura simultânea, sem ordens. Falta avaliar desempenho prolongado.
 
